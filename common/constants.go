@@ -73,6 +73,15 @@ var DebugEnabled bool
 var MemoryCacheEnabled bool
 
 var LogConsumeEnabled = true
+var RelayArchiveEnabled = false
+var RelayArchiveStorageType = "local"
+var RelayArchiveFlushInterval = 600
+var RelayArchiveMemorySize = 64 * 1024 * 1024
+var RelayArchiveDir = "relay-archive"
+var RelayArchiveOSSEndpoint = ""
+var RelayArchiveOSSBucket = ""
+var RelayArchiveOSSAccessKeyID = ""
+var RelayArchiveOSSAccessKeySecret = ""
 
 var TLSInsecureSkipVerify bool
 var InsecureTLSConfig = &tls.Config{InsecureSkipVerify: true}

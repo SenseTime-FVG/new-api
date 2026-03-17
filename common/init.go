@@ -103,6 +103,15 @@ func InitEnv() {
 	RelayTimeout = GetEnvOrDefault("RELAY_TIMEOUT", 0)
 	RelayMaxIdleConns = GetEnvOrDefault("RELAY_MAX_IDLE_CONNS", 500)
 	RelayMaxIdleConnsPerHost = GetEnvOrDefault("RELAY_MAX_IDLE_CONNS_PER_HOST", 100)
+	RelayArchiveEnabled = GetEnvOrDefaultBool("RELAY_ARCHIVE_ENABLED", false)
+	RelayArchiveStorageType = GetEnvOrDefaultString("RELAY_ARCHIVE_STORAGE_TYPE", "local")
+	RelayArchiveFlushInterval = GetEnvOrDefault("RELAY_ARCHIVE_FLUSH_INTERVAL", 600)
+	RelayArchiveMemorySize = GetEnvOrDefault("RELAY_ARCHIVE_MEMORY_SIZE", 64*1024*1024)
+	RelayArchiveDir = GetEnvOrDefaultString("RELAY_ARCHIVE_DIR", "relay-archive")
+	RelayArchiveOSSEndpoint = GetEnvOrDefaultString("RELAY_ARCHIVE_OSS_ENDPOINT", "")
+	RelayArchiveOSSBucket = GetEnvOrDefaultString("RELAY_ARCHIVE_OSS_BUCKET", "")
+	RelayArchiveOSSAccessKeyID = GetEnvOrDefaultString("RELAY_ARCHIVE_OSS_ACCESS_KEY_ID", "")
+	RelayArchiveOSSAccessKeySecret = GetEnvOrDefaultString("RELAY_ARCHIVE_OSS_ACCESS_KEY_SECRET", "")
 
 	// Initialize string variables with GetEnvOrDefaultString
 	GeminiSafetySetting = GetEnvOrDefaultString("GEMINI_SAFETY_SETTING", "BLOCK_NONE")
