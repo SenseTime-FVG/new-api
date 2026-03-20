@@ -121,6 +121,9 @@ func GeminiHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 			}
 		}
 	}
+	if err := validateGeminiSystemPromptPrefix(request); err != nil {
+		return err
+	}
 
 	// Clean up empty system instruction
 	if request.SystemInstructions != nil {

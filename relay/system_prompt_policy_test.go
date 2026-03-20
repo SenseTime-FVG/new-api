@@ -1,0 +1,92 @@
+package relay
+
+import (
+	"testing"
+
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/dto"
+)
+
+func TestValidateOpenAISystemPromptPrefixRejectsMissingSystemMessage(t *testing.T) {
+	prefix := common.SystemPromptPrefix
+	common.SystemPromptPrefix = "You are a personal assistant running inside OpenClaw."
+	defer func() {
+		common.SystemPromptPrefix = prefix
+	}()
+
+	request := &dto.GeneralOpenAIRequest{
+		Model: "gpt-4o",
+		Messages: []dto.Message{
+			{Role: "user", Content: "hello"},
+		},
+	}
+
+	err := validateOpenAISystemPromptPrefix(request)
+	if err == nil {
+		t.Fatal("expected validation error")
+	}
+	if err.StatusCode != 400 {
+		t.Fatalf("expected status 400, got %d", err.StatusCode)
+	}
+}
+
+func TestValidateOpenAISystemPromptPrefixAcceptsRequiredPrefix(t *testing.T) {
+	prefix := common.SystemPromptPrefix
+	common.SystemPromptPrefix = "You are a personal assistant running inside OpenClaw."
+	defer func() {
+		common.SystemPromptPrefix = prefix
+	}()
+
+	request := &dto.GeneralOpenAIRequest{
+		Model: "gpt-4o",
+		Messages: []dto.Message{
+			{Role: "system", Content: common.SystemPromptPrefix + "\nBe concise."},
+		},
+	}
+
+	if err := validateOpenAISystemPromptPrefix(request); err != nil {
+		t.Fatalf("expected validation success, got %v", err)
+	}
+}
+
+func TestValidateResponsesSystemPromptPrefixRejectsInvalidInstructions(t *testing.T) {
+	prefix := common.SystemPromptPrefix
+	common.SystemPromptPrefix = "You are a personal assistant running inside OpenClaw."
+	defer func() {
+		common.SystemPromptPrefix = prefix
+	}()
+
+	request := &dto.OpenAIResponsesRequest{}
+	instructions, err := common.Marshal("Follow user preference.")
+	if err != nil {
+		t.Fatalf("marshal instructions: %v", err)
+	}
+	request.Instructions = instructions
+
+	validationErr := validateResponsesSystemPromptPrefix(request)
+	if validationErr == nil {
+		t.Fatal("expected validation error")
+	}
+	if validationErr.StatusCode != 400 {
+		t.Fatalf("expected status 400, got %d", validationErr.StatusCode)
+	}
+}
+
+func TestValidateSystemPromptPrefixCanBeDisabledWhenPrefixEmpty(t *testing.T) {
+	prefix := common.SystemPromptPrefix
+	common.SystemPromptPrefix = ""
+	defer func() {
+		common.SystemPromptPrefix = prefix
+	}()
+
+	request := &dto.GeneralOpenAIRequest{
+		Model: "gpt-4o",
+		Messages: []dto.Message{
+			{Role: "user", Content: "hello"},
+		},
+	}
+
+	if err := validateOpenAISystemPromptPrefix(request); err != nil {
+		t.Fatalf("expected validation bypass when disabled, got %v", err)
+	}
+}
