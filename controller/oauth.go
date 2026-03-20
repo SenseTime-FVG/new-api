@@ -266,6 +266,15 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 	if affCode != nil {
 		inviterId, _ = model.GetUserIdByAffCode(affCode.(string))
 	}
+	reservation, err := common.ReserveRegisterIPSlot(c.ClientIP())
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err := reservation.Rollback(); err != nil {
+			common.SysError("failed to rollback register ip slot: " + err.Error())
+		}
+	}()
 
 	// Use transaction to ensure user creation and OAuth binding are atomic
 	if genericProvider, ok := provider.(*oauth.GenericOAuthProvider); ok {
@@ -324,6 +333,7 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 		// Perform post-transaction tasks
 		user.FinalizeOAuthUserCreation(inviterId)
 	}
+	reservation.Commit()
 
 	return user, nil
 }

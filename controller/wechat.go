@@ -94,6 +94,19 @@ func WeChatAuth(c *gin.Context) {
 			user.DisplayName = "WeChat User"
 			user.Role = common.RoleCommonUser
 			user.Status = common.UserStatusEnabled
+			reservation, err := common.ReserveRegisterIPSlot(c.ClientIP())
+			if err != nil {
+				c.JSON(http.StatusOK, gin.H{
+					"success": false,
+					"message": err.Error(),
+				})
+				return
+			}
+			defer func() {
+				if err := reservation.Rollback(); err != nil {
+					common.SysError("failed to rollback register ip slot: " + err.Error())
+				}
+			}()
 
 			if err := user.Insert(0); err != nil {
 				c.JSON(http.StatusOK, gin.H{
@@ -102,6 +115,7 @@ func WeChatAuth(c *gin.Context) {
 				})
 				return
 			}
+			reservation.Commit()
 		} else {
 			c.JSON(http.StatusOK, gin.H{
 				"success": false,

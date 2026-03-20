@@ -3,6 +3,7 @@ package controller
 import (
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
@@ -178,6 +179,29 @@ func UpdateOption(c *gin.Context) {
 				"message": "无法启用 Turnstile 校验，请先填入 Turnstile 校验相关配置信息！",
 			})
 
+			return
+		}
+	case "RegisterIPLimitCount", "RegisterIPLimitWindowDays":
+		nextValue, parseErr := strconv.Atoi(option.Value.(string))
+		if parseErr != nil {
+			c.JSON(http.StatusOK, gin.H{
+				"success": false,
+				"message": "无效的参数",
+			})
+			return
+		}
+		nextCount := common.RegisterIPLimitCount
+		nextWindowDays := common.RegisterIPLimitWindowDays
+		if option.Key == "RegisterIPLimitCount" {
+			nextCount = nextValue
+		} else {
+			nextWindowDays = nextValue
+		}
+		if nextCount > 0 && nextWindowDays > 0 && !common.RedisEnabled {
+			c.JSON(http.StatusOK, gin.H{
+				"success": false,
+				"message": "无法启用基于 IP 的注册限制，请先配置 Redis！",
+			})
 			return
 		}
 	case "TelegramOAuthEnabled":

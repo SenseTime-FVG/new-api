@@ -179,10 +179,21 @@ func Register(c *gin.Context) {
 	if common.EmailVerificationEnabled {
 		cleanUser.Email = user.Email
 	}
+	reservation, err := common.ReserveRegisterIPSlot(c.ClientIP())
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	defer func() {
+		if err := reservation.Rollback(); err != nil {
+			common.SysError("failed to rollback register ip slot: " + err.Error())
+		}
+	}()
 	if err := cleanUser.Insert(inviterId); err != nil {
 		common.ApiError(c, err)
 		return
 	}
+	reservation.Commit()
 
 	// 获取插入后的用户ID
 	var insertedUser model.User
