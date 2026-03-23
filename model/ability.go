@@ -121,14 +121,28 @@ func GetChannel(group string, model string, retry int) (*Channel, error) {
 	}
 	channel := Channel{}
 	if len(abilities) > 0 {
+		availableAbilities := make([]Ability, 0, len(abilities))
+		for _, ability_ := range abilities {
+			candidate := Channel{}
+			if err := DB.Select("id", "used_quota", "used_quota_limit").First(&candidate, "id = ?", ability_.ChannelId).Error; err != nil {
+				return nil, err
+			}
+			if candidate.IsUsedQuotaLimitReached() {
+				continue
+			}
+			availableAbilities = append(availableAbilities, ability_)
+		}
+		if len(availableAbilities) == 0 {
+			return nil, nil
+		}
 		// Randomly choose one
 		weightSum := uint(0)
-		for _, ability_ := range abilities {
+		for _, ability_ := range availableAbilities {
 			weightSum += ability_.Weight + 10
 		}
 		// Randomly choose one
 		weight := common.GetRandomInt(int(weightSum))
-		for _, ability_ := range abilities {
+		for _, ability_ := range availableAbilities {
 			weight -= int(ability_.Weight) + 10
 			//log.Printf("weight: %d, ability weight: %d", weight, *ability_.Weight)
 			if weight <= 0 {

@@ -37,6 +37,7 @@ type Channel struct {
 	Models             string  `json:"models"`
 	Group              string  `json:"group" gorm:"type:varchar(64);default:'default'"`
 	UsedQuota          int64   `json:"used_quota" gorm:"bigint;default:0"`
+	UsedQuotaLimit     int64   `json:"used_quota_limit" gorm:"bigint;default:0"`
 	ModelMapping       *string `json:"model_mapping" gorm:"type:text"`
 	//MaxInputTokens     *int    `json:"max_input_tokens" gorm:"default:0"`
 	StatusCodeMapping *string `json:"status_code_mapping" gorm:"type:varchar(1024);default:''"`
@@ -247,6 +248,14 @@ func (channel *Channel) GetAutoBan() bool {
 		return false
 	}
 	return *channel.AutoBan == 1
+}
+
+func (channel *Channel) HasUsedQuotaLimit() bool {
+	return channel != nil && channel.UsedQuotaLimit > 0
+}
+
+func (channel *Channel) IsUsedQuotaLimitReached() bool {
+	return channel.HasUsedQuotaLimit() && channel.UsedQuota >= channel.UsedQuotaLimit
 }
 
 func (channel *Channel) Save() error {
@@ -618,12 +627,16 @@ func UpdateChannelStatus(channelId int, usingKey string, status int, reason stri
 			return false
 		}
 		if channelCache.ChannelInfo.IsMultiKey {
-			// Use per-channel lock to prevent concurrent map read/write with GetNextEnabledKey
-			pollingLock := GetChannelPollingLock(channelId)
-			pollingLock.Lock()
-			// 如果是多Key模式，更新缓存中的状态
-			handlerMultiKeyUpdate(channelCache, usingKey, status, reason)
-			pollingLock.Unlock()
+			if usingKey == "" {
+				channelCache.Status = status
+			} else {
+				// Use per-channel lock to prevent concurrent map read/write with GetNextEnabledKey
+				pollingLock := GetChannelPollingLock(channelId)
+				pollingLock.Lock()
+				// 如果是多Key模式，更新缓存中的状态
+				handlerMultiKeyUpdate(channelCache, usingKey, status, reason)
+				pollingLock.Unlock()
+			}
 			//CacheUpdateChannel(channelCache)
 			//return true
 		} else {
@@ -654,11 +667,19 @@ func UpdateChannelStatus(channelId int, usingKey string, status int, reason stri
 
 		if channel.ChannelInfo.IsMultiKey {
 			beforeStatus := channel.Status
-			// Protect map writes with the same per-channel lock used by readers
-			pollingLock := GetChannelPollingLock(channelId)
-			pollingLock.Lock()
-			handlerMultiKeyUpdate(channel, usingKey, status, reason)
-			pollingLock.Unlock()
+			if usingKey == "" {
+				info := channel.GetOtherInfo()
+				info["status_reason"] = reason
+				info["status_time"] = common.GetTimestamp()
+				channel.SetOtherInfo(info)
+				channel.Status = status
+			} else {
+				// Protect map writes with the same per-channel lock used by readers
+				pollingLock := GetChannelPollingLock(channelId)
+				pollingLock.Lock()
+				handlerMultiKeyUpdate(channel, usingKey, status, reason)
+				pollingLock.Unlock()
+			}
 			if beforeStatus != channel.Status {
 				shouldUpdateAbilities = true
 			}
@@ -765,6 +786,21 @@ func updateChannelUsedQuota(id int, quota int) {
 	err := DB.Model(&Channel{}).Where("id = ?", id).Update("used_quota", gorm.Expr("used_quota + ?", quota)).Error
 	if err != nil {
 		common.SysLog(fmt.Sprintf("failed to update channel used quota: channel_id=%d, delta_quota=%d, error=%v", id, quota, err))
+		return
+	}
+	if quota <= 0 {
+		return
+	}
+	channel, err := GetChannelById(id, true)
+	if err != nil {
+		common.SysLog(fmt.Sprintf("failed to get channel after used quota update: channel_id=%d, error=%v", id, err))
+		return
+	}
+	if channel.IsUsedQuotaLimitReached() {
+		reason := fmt.Sprintf("used quota limit reached (%d/%d)", channel.UsedQuota, channel.UsedQuotaLimit)
+		if UpdateChannelStatus(id, "", common.ChannelStatusAutoDisabled, reason) {
+			common.SysLog(fmt.Sprintf("channel auto disabled due to used quota limit: channel_id=%d, used_quota=%d, used_quota_limit=%d", id, channel.UsedQuota, channel.UsedQuotaLimit))
+		}
 	}
 }
 
