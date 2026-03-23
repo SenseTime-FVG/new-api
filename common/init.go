@@ -112,6 +112,7 @@ func InitEnv() {
 	RelayArchiveOSSBucket = GetEnvOrDefaultString("RELAY_ARCHIVE_OSS_BUCKET", "")
 	RelayArchiveOSSAccessKeyID = GetEnvOrDefaultString("RELAY_ARCHIVE_OSS_ACCESS_KEY_ID", "")
 	RelayArchiveOSSAccessKeySecret = GetEnvOrDefaultString("RELAY_ARCHIVE_OSS_ACCESS_KEY_SECRET", "")
+	TrustedProxies = parseEnvStringList(GetEnvOrDefaultString("TRUSTED_PROXIES", "172.16.0.0/12"))
 
 	// Initialize string variables with GetEnvOrDefaultString
 	GeminiSafetySetting = GetEnvOrDefaultString("GEMINI_SAFETY_SETTING", "BLOCK_NONE")
@@ -133,6 +134,18 @@ func InitEnv() {
 	RegisterIPLimitCount = GetEnvOrDefault("REGISTER_IP_LIMIT_COUNT", 0)
 	RegisterIPLimitWindowDays = GetEnvOrDefault("REGISTER_IP_LIMIT_WINDOW_DAYS", 0)
 	initConstantEnv()
+}
+
+func parseEnvStringList(value string) []string {
+	parts := strings.Split(value, ",")
+	result := make([]string, 0, len(parts))
+	for _, part := range parts {
+		trimmed := strings.TrimSpace(part)
+		if trimmed != "" {
+			result = append(result, trimmed)
+		}
+	}
+	return result
 }
 
 func initConstantEnv() {

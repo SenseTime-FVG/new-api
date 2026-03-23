@@ -110,6 +110,7 @@ var TurnstileSecretKey = ""
 
 var TelegramBotToken = ""
 var TelegramBotName = ""
+var TrustedProxies = []string{"172.16.0.0/12"}
 
 var QuotaForNewUser = 0
 var QuotaForInviter = 0
