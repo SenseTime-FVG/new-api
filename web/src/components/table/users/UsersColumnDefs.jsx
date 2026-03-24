@@ -193,6 +193,17 @@ const renderInviteInfo = (text, record, t) => {
   );
 };
 
+const renderRegisterIP = (text, t) => {
+  if (!text) {
+    return <span>{t('暂无')}</span>;
+  }
+  return (
+    <Typography.Text copyable={{ content: text }} style={{ fontSize: 12 }}>
+      {text}
+    </Typography.Text>
+  );
+};
+
 /**
  * Render operations column
  */
@@ -349,6 +360,11 @@ export const getUsersColumns = ({
       title: t('邀请信息'),
       dataIndex: 'invite',
       render: (text, record, index) => renderInviteInfo(text, record, t),
+    },
+    {
+      title: t('注册 IP'),
+      dataIndex: 'register_ip',
+      render: (text) => renderRegisterIP(text, t),
     },
     {
       title: '',

@@ -110,6 +110,7 @@ func WeChatAuth(c *gin.Context) {
 			user.DisplayName = "WeChat User"
 			user.Role = common.RoleCommonUser
 			user.Status = common.UserStatusEnabled
+			user.RegisterIP = c.ClientIP()
 			reservation, err := common.ReserveRegisterIPSlot(c.ClientIP())
 			if err != nil {
 				c.JSON(http.StatusOK, gin.H{

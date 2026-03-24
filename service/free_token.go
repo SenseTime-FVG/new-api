@@ -152,6 +152,7 @@ func ensureFreeTokenUser(req FreeTokenBundleRequest, clientIP string) (*FreeToke
 		Username:    credentials.Username,
 		Password:    credentials.Password,
 		DisplayName: credentials.Username,
+		RegisterIP:  clientIP,
 		Role:        common.RoleCommonUser,
 	}
 	reservation, err := common.ReserveRegisterIPSlot(clientIP)
