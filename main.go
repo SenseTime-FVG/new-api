@@ -155,6 +155,7 @@ func main() {
 	// Initialize HTTP server
 	server := gin.New()
 	err = server.SetTrustedProxies(common.TrustedProxies)
+	log.Println(common.TrustedProxies)
 	if err != nil {
 		common.FatalLog("failed to set trusted proxies: " + err.Error())
 		return

@@ -50,6 +50,7 @@ var WeChatAuthEnabled = false
 var TelegramOAuthEnabled = false
 var TurnstileCheckEnabled = false
 var RegisterEnabled = true
+var RegisterUserLimit = 0
 var RegisterIPLimitCount = 0
 var RegisterIPLimitWindowDays = 0
 

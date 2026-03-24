@@ -188,6 +188,33 @@ func GetMaxUserId() int {
 	return user.Id
 }
 
+type RegisterLimitError struct {
+	Limit   int
+	Current int64
+}
+
+func (e *RegisterLimitError) Error() string {
+	return fmt.Sprintf("系统注册用户数已达上限，当前已注册 %d 个用户，上限为 %d", e.Current, e.Limit)
+}
+
+func CheckRegisterUserLimit() error {
+	if common.RegisterUserLimit <= 0 {
+		return nil
+	}
+
+	var total int64
+	if err := DB.Model(&User{}).Count(&total).Error; err != nil {
+		return err
+	}
+	if total >= int64(common.RegisterUserLimit) {
+		return &RegisterLimitError{
+			Limit:   common.RegisterUserLimit,
+			Current: total,
+		}
+	}
+	return nil
+}
+
 func GetAllUsers(pageInfo *common.PageInfo) (users []*User, total int64, err error) {
 	// Start transaction
 	tx := DB.Begin()

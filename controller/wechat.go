@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 
 	"github.com/gin-contrib/sessions"
@@ -90,6 +91,21 @@ func WeChatAuth(c *gin.Context) {
 		}
 	} else {
 		if common.RegisterEnabled {
+			if err := model.CheckRegisterUserLimit(); err != nil {
+				var registerLimitErr *model.RegisterLimitError
+				if errors.As(err, &registerLimitErr) {
+					common.ApiErrorI18n(c, i18n.MsgUserRegisterLimitReached, map[string]any{
+						"Current": registerLimitErr.Current,
+						"Limit":   registerLimitErr.Limit,
+					})
+					return
+				}
+				c.JSON(http.StatusOK, gin.H{
+					"success": false,
+					"message": err.Error(),
+				})
+				return
+			}
 			user.Username = "wechat_" + strconv.Itoa(model.GetMaxUserId()+1)
 			user.DisplayName = "WeChat User"
 			user.Role = common.RoleCommonUser

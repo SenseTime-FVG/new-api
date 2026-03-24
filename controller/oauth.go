@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -111,6 +112,12 @@ func HandleOAuth(c *gin.Context) {
 			common.ApiErrorI18n(c, i18n.MsgOAuthUserDeleted)
 		case *OAuthRegistrationDisabledError:
 			common.ApiErrorI18n(c, i18n.MsgUserRegisterDisabled)
+		case *OAuthRegistrationLimitReachedError:
+			limitErr := err.(*OAuthRegistrationLimitReachedError)
+			common.ApiErrorI18n(c, i18n.MsgUserRegisterLimitReached, map[string]any{
+				"Current": limitErr.Current,
+				"Limit":   limitErr.Limit,
+			})
 		default:
 			common.ApiError(c, err)
 		}
@@ -234,6 +241,16 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 	if !common.RegisterEnabled {
 		return nil, &OAuthRegistrationDisabledError{}
 	}
+	if err := model.CheckRegisterUserLimit(); err != nil {
+		var registerLimitErr *model.RegisterLimitError
+		if errors.As(err, &registerLimitErr) {
+			return nil, &OAuthRegistrationLimitReachedError{
+				Current: registerLimitErr.Current,
+				Limit:   registerLimitErr.Limit,
+			}
+		}
+		return nil, err
+	}
 
 	// Set up new user
 	user.Username = provider.GetProviderPrefix() + strconv.Itoa(model.GetMaxUserId()+1)
@@ -349,6 +366,15 @@ type OAuthRegistrationDisabledError struct{}
 
 func (e *OAuthRegistrationDisabledError) Error() string {
 	return "registration is disabled"
+}
+
+type OAuthRegistrationLimitReachedError struct {
+	Current int64
+	Limit   int
+}
+
+func (e *OAuthRegistrationLimitReachedError) Error() string {
+	return fmt.Sprintf("registration limit reached: %d/%d", e.Current, e.Limit)
 }
 
 // handleOAuthError handles OAuth errors and returns translated message

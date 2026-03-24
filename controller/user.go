@@ -137,6 +137,18 @@ func Register(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgUserPasswordRegisterDisabled)
 		return
 	}
+	if err := model.CheckRegisterUserLimit(); err != nil {
+		var registerLimitErr *model.RegisterLimitError
+		if errors.As(err, &registerLimitErr) {
+			common.ApiErrorI18n(c, i18n.MsgUserRegisterLimitReached, map[string]any{
+				"Current": registerLimitErr.Current,
+				"Limit":   registerLimitErr.Limit,
+			})
+			return
+		}
+		common.ApiError(c, err)
+		return
+	}
 	var user model.User
 	err := json.NewDecoder(c.Request.Body).Decode(&user)
 	if err != nil {

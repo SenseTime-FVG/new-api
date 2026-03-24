@@ -140,6 +140,9 @@ func ensureFreeTokenUser(req FreeTokenBundleRequest, clientIP string) (*FreeToke
 	if common.EmailVerificationEnabled {
 		return nil, nil, false, errors.New("email verification is required")
 	}
+	if err := model.CheckRegisterUserLimit(); err != nil {
+		return nil, nil, false, err
+	}
 
 	credentials, err := createFreeTokenCredentials()
 	if err != nil {
