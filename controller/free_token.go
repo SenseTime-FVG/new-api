@@ -44,6 +44,25 @@ func CreateFreeTokenBundle(c *gin.Context) {
 	})
 }
 
+func GetFreeTokenBundleByUsername(c *gin.Context) {
+	username := strings.TrimSpace(c.Query("username"))
+	if username == "" {
+		common.ApiErrorMsg(c, "username is required")
+		return
+	}
+
+	data, err := service.BuildFreeTokenBundleByUsername(username, getRequestBaseURL(c))
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "",
+		"data":    data,
+	})
+}
+
 func getRequestBaseURL(c *gin.Context) string {
 	scheme := strings.TrimSpace(c.GetHeader("X-Forwarded-Proto"))
 	if scheme == "" {

@@ -98,6 +98,17 @@ func newFreeTokenRequestContext(t *testing.T, body any) (*gin.Context, *httptest
 	return ctx, recorder
 }
 
+func newFreeTokenGetRequestContext(username string) (*gin.Context, *httptest.ResponseRecorder) {
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	req := httptest.NewRequest(http.MethodGet, "/api/free-token?username="+username, nil)
+	req.Host = "routeapi.test"
+	req.Header.Set("X-Forwarded-Proto", "https")
+	req.RemoteAddr = "127.0.0.1:12345"
+	ctx.Request = req
+	return ctx, recorder
+}
+
 func decodeFreeTokenBundleResponse(t *testing.T, recorder *httptest.ResponseRecorder) freeTokenBundleAPIResponse {
 	t.Helper()
 
@@ -237,5 +248,46 @@ func TestCreateFreeTokenBundleAcceptsValidAPIKeyHeader(t *testing.T) {
 	response := decodeFreeTokenBundleResponse(t, recorder)
 	if !response.Success {
 		t.Fatalf("expected valid api key request to succeed, got message: %s", response.Message)
+	}
+}
+
+func TestGetFreeTokenBundleByUsernameReturnsProviderConfig(t *testing.T) {
+	db := setupFreeTokenControllerTestDB(t)
+
+	user := &model.User{
+		Username:    "oclaw-query",
+		Password:    "Abcd1234Efgh",
+		DisplayName: "oclaw-query",
+		Role:        common.RoleCommonUser,
+		Group:       "default",
+	}
+	if err := user.Insert(0); err != nil {
+		t.Fatalf("failed to seed user: %v", err)
+	}
+	if err := db.Where("id = ?", user.Id).First(user).Error; err != nil {
+		t.Fatalf("failed to reload user: %v", err)
+	}
+
+	ctx, recorder := newFreeTokenGetRequestContext(user.Username)
+	GetFreeTokenBundleByUsername(ctx)
+
+	response := decodeFreeTokenBundleResponse(t, recorder)
+	if !response.Success {
+		t.Fatalf("expected success response, got message: %s", response.Message)
+	}
+	if response.Data.Credentials.Username != user.Username {
+		t.Fatalf("expected username %q, got %q", user.Username, response.Data.Credentials.Username)
+	}
+	if response.Data.Credentials.Password != "" {
+		t.Fatalf("expected empty password for username lookup, got %q", response.Data.Credentials.Password)
+	}
+	if response.Data.Credentials.Created {
+		t.Fatalf("expected existing user response")
+	}
+	if response.Data.Provider.BaseURL != "https://routeapi.test/v1" {
+		t.Fatalf("expected provider base url from request host, got %q", response.Data.Provider.BaseURL)
+	}
+	if !strings.HasPrefix(response.Data.Provider.APIKey, "sk-") {
+		t.Fatalf("expected provider api key prefix, got %q", response.Data.Provider.APIKey)
 	}
 }

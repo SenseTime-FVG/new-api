@@ -60,58 +60,26 @@ func BuildFreeTokenBundle(req FreeTokenBundleRequest, requestBaseURL string, cli
 		return nil, err
 	}
 
-	if _, err := ensureUserAccessToken(user); err != nil {
+	return buildFreeTokenBundleResponse(user, *credentials, created, requestBaseURL, req.TokenNamePrefix, req.TokenGroup, req.PreferredModelContains)
+}
+
+func BuildFreeTokenBundleByUsername(username string, requestBaseURL string) (*FreeTokenBundleResponse, error) {
+	username = strings.TrimSpace(username)
+	if username == "" {
+		return nil, errors.New("username is required")
+	}
+
+	var user model.User
+	if err := model.DB.Where("username = ?", username).First(&user).Error; err != nil {
 		return nil, err
 	}
 
-	tokenNamePrefix := strings.TrimSpace(req.TokenNamePrefix)
-	if tokenNamePrefix == "" {
-		tokenNamePrefix = defaultFreeTokenTokenNamePrefix
+	credentials := FreeTokenCredentials{
+		Username: user.Username,
+		Password: "",
+		Created:  false,
 	}
-	tokenGroup := strings.TrimSpace(req.TokenGroup)
-	if tokenGroup == "" {
-		tokenGroup = defaultFreeTokenTokenGroup
-	}
-
-	token, err := createFreeToken(user.Id, tokenNamePrefix, tokenGroup)
-	if err != nil {
-		return nil, err
-	}
-
-	models := collectUserModels(user.Group)
-	if len(models) == 0 {
-		return nil, errors.New("failed to find any available model")
-	}
-
-	preferredModelContains := strings.TrimSpace(req.PreferredModelContains)
-	if preferredModelContains == "" {
-		preferredModelContains = defaultFreeTokenPreferredModelMatch
-	}
-	selectedModel := pickPreferredModel(models, preferredModelContains)
-	if selectedModel == "" {
-		return nil, errors.New("failed to find any available model")
-	}
-
-	baseURL := normalizeFreeTokenBaseURL(requestBaseURL)
-	response := &FreeTokenBundleResponse{
-		Credentials: FreeTokenCredentials{
-			Username: credentials.Username,
-			Password: credentials.Password,
-			Created:  created,
-		},
-		Provider: FreeTokenProviderConfig{
-			BaseURL: baseURL + "/v1",
-			APIKey:  "sk-" + token.GetFullKey(),
-			API:     "openai-completions",
-			Models: []FreeTokenProviderModel{
-				{
-					ID:   selectedModel,
-					Name: selectedModel,
-				},
-			},
-		},
-	}
-	return response, nil
+	return buildFreeTokenBundleResponse(&user, credentials, false, requestBaseURL, "", "", "")
 }
 
 func ensureFreeTokenUser(req FreeTokenBundleRequest, clientIP string, skipIPLimit bool) (*FreeTokenCredentials, *model.User, bool, error) {
@@ -179,6 +147,60 @@ func ensureFreeTokenUser(req FreeTokenBundleRequest, clientIP string, skipIPLimi
 		return nil, nil, false, err
 	}
 	return credentials, user, true, nil
+}
+
+func buildFreeTokenBundleResponse(user *model.User, credentials FreeTokenCredentials, created bool, requestBaseURL string, tokenNamePrefix string, tokenGroup string, preferredModelContains string) (*FreeTokenBundleResponse, error) {
+	if _, err := ensureUserAccessToken(user); err != nil {
+		return nil, err
+	}
+
+	tokenNamePrefix = strings.TrimSpace(tokenNamePrefix)
+	if tokenNamePrefix == "" {
+		tokenNamePrefix = defaultFreeTokenTokenNamePrefix
+	}
+	tokenGroup = strings.TrimSpace(tokenGroup)
+	if tokenGroup == "" {
+		tokenGroup = defaultFreeTokenTokenGroup
+	}
+
+	token, err := createFreeToken(user.Id, tokenNamePrefix, tokenGroup)
+	if err != nil {
+		return nil, err
+	}
+
+	models := collectUserModels(user.Group)
+	if len(models) == 0 {
+		return nil, errors.New("failed to find any available model")
+	}
+
+	preferredModelContains = strings.TrimSpace(preferredModelContains)
+	if preferredModelContains == "" {
+		preferredModelContains = defaultFreeTokenPreferredModelMatch
+	}
+	selectedModel := pickPreferredModel(models, preferredModelContains)
+	if selectedModel == "" {
+		return nil, errors.New("failed to find any available model")
+	}
+
+	baseURL := normalizeFreeTokenBaseURL(requestBaseURL)
+	return &FreeTokenBundleResponse{
+		Credentials: FreeTokenCredentials{
+			Username: credentials.Username,
+			Password: credentials.Password,
+			Created:  created,
+		},
+		Provider: FreeTokenProviderConfig{
+			BaseURL: baseURL + "/v1",
+			APIKey:  "sk-" + token.GetFullKey(),
+			API:     "openai-completions",
+			Models: []FreeTokenProviderModel{
+				{
+					ID:   selectedModel,
+					Name: selectedModel,
+				},
+			},
+		},
+	}, nil
 }
 
 func ensureUserAccessToken(user *model.User) (string, error) {
