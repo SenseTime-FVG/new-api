@@ -7,8 +7,7 @@ import (
 )
 
 const (
-	FreeTokenAPIKeyHeader   = "X-Free-Token-API-Key"
-	FreeTokenFallbackAPIKey = "X-API-Key"
+	FreeTokenAPIKeyHeader = "X-Free-Token-API-Key"
 )
 
 func IsOtherUserCreationDisabled() bool {
@@ -19,11 +18,7 @@ func GetFreeTokenRequestAPIKey(header http.Header) string {
 	if header == nil {
 		return ""
 	}
-	key := strings.TrimSpace(header.Get(FreeTokenAPIKeyHeader))
-	if key != "" {
-		return key
-	}
-	return strings.TrimSpace(header.Get(FreeTokenFallbackAPIKey))
+	return strings.TrimSpace(header.Get(FreeTokenAPIKeyHeader))
 }
 
 func ValidateFreeTokenRequestAPIKey(header http.Header) (provided bool, valid bool) {

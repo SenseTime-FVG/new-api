@@ -110,8 +110,10 @@ func decodeFreeTokenBundleResponse(t *testing.T, recorder *httptest.ResponseReco
 
 func TestCreateFreeTokenBundleCreatesUserTokenAndProvider(t *testing.T) {
 	setupFreeTokenControllerTestDB(t)
+	common.FreeTokenAPIKey = "expected-key"
 
 	ctx, recorder := newFreeTokenRequestContext(t, map[string]any{})
+	ctx.Request.Header.Set(common.FreeTokenAPIKeyHeader, "expected-key")
 	CreateFreeTokenBundle(ctx)
 
 	response := decodeFreeTokenBundleResponse(t, recorder)
@@ -147,6 +149,7 @@ func TestCreateFreeTokenBundleCreatesUserTokenAndProvider(t *testing.T) {
 
 func TestCreateFreeTokenBundleReusesProvidedCredentials(t *testing.T) {
 	db := setupFreeTokenControllerTestDB(t)
+	common.FreeTokenAPIKey = "expected-key"
 
 	user := &model.User{
 		Username:    "oclaw-fixed",
@@ -166,6 +169,7 @@ func TestCreateFreeTokenBundleReusesProvidedCredentials(t *testing.T) {
 		"username": user.Username,
 		"password": "Abcd1234Efgh",
 	})
+	ctx.Request.Header.Set(common.FreeTokenAPIKeyHeader, "expected-key")
 	CreateFreeTokenBundle(ctx)
 
 	response := decodeFreeTokenBundleResponse(t, recorder)
@@ -200,6 +204,22 @@ func TestCreateFreeTokenBundleRejectsInvalidAPIKey(t *testing.T) {
 		t.Fatalf("expected invalid api key request to fail")
 	}
 	if response.Message != "free token api key invalid" {
+		t.Fatalf("unexpected error message: %q", response.Message)
+	}
+}
+
+func TestCreateFreeTokenBundleRejectsMissingAPIKey(t *testing.T) {
+	setupFreeTokenControllerTestDB(t)
+	common.FreeTokenAPIKey = "expected-key"
+
+	ctx, recorder := newFreeTokenRequestContext(t, map[string]any{})
+	CreateFreeTokenBundle(ctx)
+
+	response := decodeFreeTokenBundleResponse(t, recorder)
+	if response.Success {
+		t.Fatalf("expected missing api key request to fail")
+	}
+	if response.Message != "missing X-Free-Token-API-Key header" {
 		t.Fatalf("unexpected error message: %q", response.Message)
 	}
 }
