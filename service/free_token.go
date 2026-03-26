@@ -17,10 +17,9 @@ import (
 )
 
 const (
-	defaultFreeTokenUsernamePrefix      = "oclaw-"
-	defaultFreeTokenTokenNamePrefix     = "oclaw-token-"
-	defaultFreeTokenTokenGroup          = "default"
-	defaultFreeTokenPreferredModelMatch = "gpt-5.4"
+	defaultFreeTokenUsernamePrefix  = "oclaw-"
+	defaultFreeTokenTokenNamePrefix = "oclaw-token-"
+	defaultFreeTokenTokenGroup      = "default"
 )
 
 type FreeTokenBundleRequest struct {
@@ -60,7 +59,7 @@ func BuildFreeTokenBundle(req FreeTokenBundleRequest, requestBaseURL string, cli
 		return nil, err
 	}
 
-	return buildFreeTokenBundleResponse(user, *credentials, created, requestBaseURL, req.TokenNamePrefix, req.TokenGroup, req.PreferredModelContains)
+	return buildFreeTokenBundleResponse(user, *credentials, created, requestBaseURL, req.TokenNamePrefix, req.TokenGroup)
 }
 
 func BuildFreeTokenBundleByUsername(username string, requestBaseURL string) (*FreeTokenBundleResponse, error) {
@@ -79,7 +78,7 @@ func BuildFreeTokenBundleByUsername(username string, requestBaseURL string) (*Fr
 		Password: "",
 		Created:  false,
 	}
-	return buildFreeTokenBundleResponse(&user, credentials, false, requestBaseURL, "", "", "")
+	return buildFreeTokenBundleResponse(&user, credentials, false, requestBaseURL, "", "")
 }
 
 func ensureFreeTokenUser(req FreeTokenBundleRequest, clientIP string, skipIPLimit bool) (*FreeTokenCredentials, *model.User, bool, error) {
@@ -149,7 +148,7 @@ func ensureFreeTokenUser(req FreeTokenBundleRequest, clientIP string, skipIPLimi
 	return credentials, user, true, nil
 }
 
-func buildFreeTokenBundleResponse(user *model.User, credentials FreeTokenCredentials, created bool, requestBaseURL string, tokenNamePrefix string, tokenGroup string, preferredModelContains string) (*FreeTokenBundleResponse, error) {
+func buildFreeTokenBundleResponse(user *model.User, credentials FreeTokenCredentials, created bool, requestBaseURL string, tokenNamePrefix string, tokenGroup string) (*FreeTokenBundleResponse, error) {
 	if _, err := ensureUserAccessToken(user); err != nil {
 		return nil, err
 	}
@@ -173,14 +172,7 @@ func buildFreeTokenBundleResponse(user *model.User, credentials FreeTokenCredent
 		return nil, errors.New("failed to find any available model")
 	}
 
-	preferredModelContains = strings.TrimSpace(preferredModelContains)
-	if preferredModelContains == "" {
-		preferredModelContains = defaultFreeTokenPreferredModelMatch
-	}
-	selectedModel := pickPreferredModel(models, preferredModelContains)
-	if selectedModel == "" {
-		return nil, errors.New("failed to find any available model")
-	}
+	providerModels := buildFreeTokenProviderModels(models)
 
 	baseURL := normalizeFreeTokenBaseURL(requestBaseURL)
 	return &FreeTokenBundleResponse{
@@ -193,12 +185,7 @@ func buildFreeTokenBundleResponse(user *model.User, credentials FreeTokenCredent
 			BaseURL: baseURL + "/v1",
 			APIKey:  "sk-" + token.GetFullKey(),
 			API:     "openai-completions",
-			Models: []FreeTokenProviderModel{
-				{
-					ID:   selectedModel,
-					Name: selectedModel,
-				},
-			},
+			Models:  providerModels,
 		},
 	}, nil
 }
@@ -290,20 +277,38 @@ func collectUserModels(userGroup string) []string {
 	for modelName := range modelSet {
 		models = append(models, modelName)
 	}
-	sort.Strings(models)
+	sort.SliceStable(models, func(i, j int) bool {
+		left := freeTokenModelSortWeight(models[i])
+		right := freeTokenModelSortWeight(models[j])
+		if left != right {
+			return left < right
+		}
+		return models[i] < models[j]
+	})
 	return models
 }
 
-func pickPreferredModel(models []string, preferredSubstring string) string {
+func buildFreeTokenProviderModels(models []string) []FreeTokenProviderModel {
+	result := make([]FreeTokenProviderModel, 0, len(models))
 	for _, modelName := range models {
-		if strings.Contains(modelName, preferredSubstring) {
-			return modelName
-		}
+		result = append(result, FreeTokenProviderModel{
+			ID:   modelName,
+			Name: modelName,
+		})
 	}
-	if len(models) == 0 {
-		return ""
+	return result
+}
+
+func freeTokenModelSortWeight(modelName string) int {
+	modelName = strings.TrimSpace(modelName)
+	switch {
+	case modelName == "auto":
+		return 0
+	case strings.Contains(modelName, "gpt-5.4"):
+		return 2
+	default:
+		return 1
 	}
-	return models[0]
 }
 
 func normalizeFreeTokenBaseURL(requestBaseURL string) string {

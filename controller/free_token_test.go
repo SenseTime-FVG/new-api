@@ -67,6 +67,9 @@ func setupFreeTokenControllerTestDB(t *testing.T) *gorm.DB {
 	if err = db.Create(&model.Ability{Group: "default", Model: "gpt-4.1-mini", ChannelId: 1, Enabled: true}).Error; err != nil {
 		t.Fatalf("failed to seed ability: %v", err)
 	}
+	if err = db.Create(&model.Ability{Group: "default", Model: "auto", ChannelId: 2, Enabled: true}).Error; err != nil {
+		t.Fatalf("failed to seed auto ability: %v", err)
+	}
 	if err = db.Create(&model.Ability{Group: "default", Model: "gpt-5.4", ChannelId: 2, Enabled: true}).Error; err != nil {
 		t.Fatalf("failed to seed preferred ability: %v", err)
 	}
@@ -140,11 +143,14 @@ func TestCreateFreeTokenBundleCreatesUserTokenAndProvider(t *testing.T) {
 	if !strings.HasPrefix(response.Data.Provider.APIKey, "sk-") {
 		t.Fatalf("expected provider api key prefix, got %q", response.Data.Provider.APIKey)
 	}
-	if len(response.Data.Provider.Models) != 1 {
-		t.Fatalf("expected one provider model, got %+v", response.Data.Provider.Models)
+	if len(response.Data.Provider.Models) != 3 {
+		t.Fatalf("expected three provider models, got %+v", response.Data.Provider.Models)
 	}
-	if response.Data.Provider.Models[0].ID != "gpt-5.4" {
-		t.Fatalf("expected preferred model gpt-5.4, got %q", response.Data.Provider.Models[0].ID)
+	expectedOrder := []string{"auto", "gpt-4.1-mini", "gpt-5.4"}
+	for i, modelID := range expectedOrder {
+		if response.Data.Provider.Models[i].ID != modelID {
+			t.Fatalf("expected model %d to be %q, got %q", i, modelID, response.Data.Provider.Models[i].ID)
+		}
 	}
 	if response.Data.Provider.BaseURL != "https://routeapi.test/v1" {
 		t.Fatalf("expected provider base url from request host, got %q", response.Data.Provider.BaseURL)
