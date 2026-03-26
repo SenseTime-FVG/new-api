@@ -53,6 +53,8 @@ var RegisterEnabled = true
 var RegisterUserLimit = 0
 var RegisterIPLimitCount = 0
 var RegisterIPLimitWindowDays = 0
+var DisableOtherUserCreation = false
+var FreeTokenAPIKey = ""
 
 var EmailDomainRestrictionEnabled = false // 是否启用邮箱域名限制
 var EmailAliasRestrictionEnabled = false  // 是否启用邮箱别名限制

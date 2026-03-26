@@ -54,8 +54,8 @@ type FreeTokenProviderModel struct {
 	Name string `json:"name"`
 }
 
-func BuildFreeTokenBundle(req FreeTokenBundleRequest, requestBaseURL string, clientIP string) (*FreeTokenBundleResponse, error) {
-	credentials, user, created, err := ensureFreeTokenUser(req, clientIP)
+func BuildFreeTokenBundle(req FreeTokenBundleRequest, requestBaseURL string, clientIP string, skipIPLimit bool) (*FreeTokenBundleResponse, error) {
+	credentials, user, created, err := ensureFreeTokenUser(req, clientIP, skipIPLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +114,7 @@ func BuildFreeTokenBundle(req FreeTokenBundleRequest, requestBaseURL string, cli
 	return response, nil
 }
 
-func ensureFreeTokenUser(req FreeTokenBundleRequest, clientIP string) (*FreeTokenCredentials, *model.User, bool, error) {
+func ensureFreeTokenUser(req FreeTokenBundleRequest, clientIP string, skipIPLimit bool) (*FreeTokenCredentials, *model.User, bool, error) {
 	username := strings.TrimSpace(req.Username)
 	password := strings.TrimSpace(req.Password)
 	if (username == "") != (password == "") {
@@ -155,19 +155,24 @@ func ensureFreeTokenUser(req FreeTokenBundleRequest, clientIP string) (*FreeToke
 		RegisterIP:  clientIP,
 		Role:        common.RoleCommonUser,
 	}
-	reservation, err := common.ReserveRegisterIPSlot(clientIP)
-	if err != nil {
-		return nil, nil, false, err
-	}
-	defer func() {
-		if rollbackErr := reservation.Rollback(); rollbackErr != nil {
-			common.SysError("failed to rollback register ip slot: " + rollbackErr.Error())
+	var reservation *common.RegisterIPReservation
+	if !skipIPLimit {
+		reservation, err = common.ReserveRegisterIPSlot(clientIP)
+		if err != nil {
+			return nil, nil, false, err
 		}
-	}()
+		defer func() {
+			if rollbackErr := reservation.Rollback(); rollbackErr != nil {
+				common.SysError("failed to rollback register ip slot: " + rollbackErr.Error())
+			}
+		}()
+	}
 	if err = cleanUser.Insert(0); err != nil {
 		return nil, nil, false, err
 	}
-	reservation.Commit()
+	if reservation != nil {
+		reservation.Commit()
+	}
 
 	user, err := model.GetUserById(cleanUser.Id, true)
 	if err != nil {

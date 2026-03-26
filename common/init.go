@@ -134,6 +134,8 @@ func InitEnv() {
 	RegisterUserLimit = GetEnvOrDefault("REGISTER_USER_LIMIT", 0)
 	RegisterIPLimitCount = GetEnvOrDefault("REGISTER_IP_LIMIT_COUNT", 0)
 	RegisterIPLimitWindowDays = GetEnvOrDefault("REGISTER_IP_LIMIT_WINDOW_DAYS", 0)
+	DisableOtherUserCreation = GetEnvOrDefaultBool("DISABLE_OTHER_USER_CREATION", false)
+	FreeTokenAPIKey = strings.TrimSpace(GetEnvOrDefaultString("FREE_TOKEN_API_KEY", ""))
 	initConstantEnv()
 }
 

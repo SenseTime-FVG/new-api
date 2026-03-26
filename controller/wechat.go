@@ -90,6 +90,13 @@ func WeChatAuth(c *gin.Context) {
 			return
 		}
 	} else {
+		if common.IsOtherUserCreationDisabled() {
+			c.JSON(http.StatusOK, gin.H{
+				"success": false,
+				"message": "管理员关闭了新用户注册",
+			})
+			return
+		}
 		if common.RegisterEnabled {
 			if err := model.CheckRegisterUserLimit(); err != nil {
 				var registerLimitErr *model.RegisterLimitError

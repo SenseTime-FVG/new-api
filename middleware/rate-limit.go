@@ -96,16 +96,41 @@ func GlobalWebRateLimit() func(c *gin.Context) {
 
 func GlobalAPIRateLimit() func(c *gin.Context) {
 	if common.GlobalApiRateLimitEnable {
-		return rateLimitFactory(common.GlobalApiRateLimitNum, common.GlobalApiRateLimitDuration, "GA")
+		next := rateLimitFactory(common.GlobalApiRateLimitNum, common.GlobalApiRateLimitDuration, "GA")
+		return func(c *gin.Context) {
+			if shouldBypassFreeTokenIPLimit(c) {
+				c.Next()
+				return
+			}
+			next(c)
+		}
 	}
 	return defNext
 }
 
 func CriticalRateLimit() func(c *gin.Context) {
 	if common.CriticalRateLimitEnable {
-		return rateLimitFactory(common.CriticalRateLimitNum, common.CriticalRateLimitDuration, "CT")
+		next := rateLimitFactory(common.CriticalRateLimitNum, common.CriticalRateLimitDuration, "CT")
+		return func(c *gin.Context) {
+			if shouldBypassFreeTokenIPLimit(c) {
+				c.Next()
+				return
+			}
+			next(c)
+		}
 	}
 	return defNext
+}
+
+func shouldBypassFreeTokenIPLimit(c *gin.Context) bool {
+	if c == nil || c.Request == nil || c.Request.URL == nil {
+		return false
+	}
+	if c.Request.URL.Path != "/api/free-token" {
+		return false
+	}
+	provided, valid := common.ValidateFreeTokenRequestAPIKey(c.Request.Header)
+	return provided && valid
 }
 
 func DownloadRateLimit() func(c *gin.Context) {

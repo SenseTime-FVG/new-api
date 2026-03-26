@@ -12,6 +12,12 @@ import (
 )
 
 func CreateFreeTokenBundle(c *gin.Context) {
+	provided, valid := common.ValidateFreeTokenRequestAPIKey(c.Request.Header)
+	if provided && !valid {
+		common.ApiErrorMsg(c, "free token api key invalid")
+		return
+	}
+
 	var req service.FreeTokenBundleRequest
 	if c.Request.Body != nil && c.Request.ContentLength != 0 {
 		if err := common.DecodeJson(c.Request.Body, &req); err != nil {
@@ -22,7 +28,7 @@ func CreateFreeTokenBundle(c *gin.Context) {
 		}
 	}
 
-	data, err := service.BuildFreeTokenBundle(req, getRequestBaseURL(c), c.ClientIP())
+	data, err := service.BuildFreeTokenBundle(req, getRequestBaseURL(c), c.ClientIP(), provided && valid)
 	if err != nil {
 		common.ApiError(c, err)
 		return

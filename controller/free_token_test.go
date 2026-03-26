@@ -50,6 +50,8 @@ func setupFreeTokenControllerTestDB(t *testing.T) *gorm.DB {
 	common.EmailVerificationEnabled = false
 	common.RegisterIPLimitCount = 0
 	common.RegisterIPLimitWindowDays = 0
+	common.FreeTokenAPIKey = ""
+	common.DisableOtherUserCreation = false
 
 	dsn := "file:" + strings.ReplaceAll(t.Name(), "/", "_") + "?mode=memory&cache=shared"
 	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{})
@@ -182,5 +184,38 @@ func TestCreateFreeTokenBundleReusesProvidedCredentials(t *testing.T) {
 	}
 	if !strings.HasPrefix(response.Data.Provider.APIKey, "sk-") {
 		t.Fatalf("expected provider api key prefix, got %q", response.Data.Provider.APIKey)
+	}
+}
+
+func TestCreateFreeTokenBundleRejectsInvalidAPIKey(t *testing.T) {
+	setupFreeTokenControllerTestDB(t)
+	common.FreeTokenAPIKey = "expected-key"
+
+	ctx, recorder := newFreeTokenRequestContext(t, map[string]any{})
+	ctx.Request.Header.Set(common.FreeTokenAPIKeyHeader, "wrong-key")
+	CreateFreeTokenBundle(ctx)
+
+	response := decodeFreeTokenBundleResponse(t, recorder)
+	if response.Success {
+		t.Fatalf("expected invalid api key request to fail")
+	}
+	if response.Message != "free token api key invalid" {
+		t.Fatalf("unexpected error message: %q", response.Message)
+	}
+}
+
+func TestCreateFreeTokenBundleAcceptsValidAPIKeyHeader(t *testing.T) {
+	setupFreeTokenControllerTestDB(t)
+	common.FreeTokenAPIKey = "expected-key"
+	common.RegisterIPLimitCount = 1
+	common.RegisterIPLimitWindowDays = 7
+
+	ctx, recorder := newFreeTokenRequestContext(t, map[string]any{})
+	ctx.Request.Header.Set(common.FreeTokenAPIKeyHeader, "expected-key")
+	CreateFreeTokenBundle(ctx)
+
+	response := decodeFreeTokenBundleResponse(t, recorder)
+	if !response.Success {
+		t.Fatalf("expected valid api key request to succeed, got message: %s", response.Message)
 	}
 }
