@@ -14,6 +14,7 @@ import (
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/system_setting"
+	"gorm.io/gorm"
 )
 
 const (
@@ -59,7 +60,7 @@ func BuildFreeTokenBundle(req FreeTokenBundleRequest, requestBaseURL string, cli
 		return nil, err
 	}
 
-	return buildFreeTokenBundleResponse(user, *credentials, created, requestBaseURL, req.TokenNamePrefix, req.TokenGroup)
+	return buildFreeTokenBundleResponse(user, *credentials, created, requestBaseURL, req.TokenNamePrefix, req.TokenGroup, false)
 }
 
 func BuildFreeTokenBundleByUsername(username string, requestBaseURL string) (*FreeTokenBundleResponse, error) {
@@ -78,7 +79,7 @@ func BuildFreeTokenBundleByUsername(username string, requestBaseURL string) (*Fr
 		Password: "",
 		Created:  false,
 	}
-	return buildFreeTokenBundleResponse(&user, credentials, false, requestBaseURL, "", "")
+	return buildFreeTokenBundleResponse(&user, credentials, false, requestBaseURL, "", "", true)
 }
 
 func ensureFreeTokenUser(req FreeTokenBundleRequest, clientIP string, skipIPLimit bool) (*FreeTokenCredentials, *model.User, bool, error) {
@@ -148,7 +149,7 @@ func ensureFreeTokenUser(req FreeTokenBundleRequest, clientIP string, skipIPLimi
 	return credentials, user, true, nil
 }
 
-func buildFreeTokenBundleResponse(user *model.User, credentials FreeTokenCredentials, created bool, requestBaseURL string, tokenNamePrefix string, tokenGroup string) (*FreeTokenBundleResponse, error) {
+func buildFreeTokenBundleResponse(user *model.User, credentials FreeTokenCredentials, created bool, requestBaseURL string, tokenNamePrefix string, tokenGroup string, reuseExistingToken bool) (*FreeTokenBundleResponse, error) {
 	if _, err := ensureUserAccessToken(user); err != nil {
 		return nil, err
 	}
@@ -162,9 +163,21 @@ func buildFreeTokenBundleResponse(user *model.User, credentials FreeTokenCredent
 		tokenGroup = defaultFreeTokenTokenGroup
 	}
 
-	token, err := createFreeToken(user.Id, tokenNamePrefix, tokenGroup)
-	if err != nil {
-		return nil, err
+	var (
+		token *model.Token
+		err   error
+	)
+	if reuseExistingToken {
+		token, err = getReusableFreeToken(user.Id)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if token == nil {
+		token, err = createFreeToken(user.Id, tokenNamePrefix, tokenGroup)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	models := collectUserModels(user.Group)
@@ -250,6 +263,29 @@ func createFreeToken(userID int, tokenNamePrefix string, tokenGroup string) (*mo
 		return nil, err
 	}
 	return token, nil
+}
+
+func getReusableFreeToken(userID int) (*model.Token, error) {
+	if userID == 0 {
+		return nil, errors.New("invalid user id")
+	}
+
+	now := common.GetTimestamp()
+	var token model.Token
+	err := model.DB.
+		Where("user_id = ?", userID).
+		Where("status = ?", common.TokenStatusEnabled).
+		Where("(expired_time = ? OR expired_time > ?)", -1, now).
+		Where("(unlimited_quota = ? OR remain_quota > ?)", true, 0).
+		Order("id desc").
+		First(&token).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &token, nil
 }
 
 func collectUserModels(userGroup string) []string {

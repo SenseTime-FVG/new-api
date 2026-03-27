@@ -297,3 +297,58 @@ func TestGetFreeTokenBundleByUsernameReturnsProviderConfig(t *testing.T) {
 		t.Fatalf("expected provider api key prefix, got %q", response.Data.Provider.APIKey)
 	}
 }
+
+func TestGetFreeTokenBundleByUsernameReusesExistingToken(t *testing.T) {
+	db := setupFreeTokenControllerTestDB(t)
+
+	user := &model.User{
+		Username:    "oclaw-existing-token",
+		Password:    "Abcd1234Efgh",
+		DisplayName: "oclaw-existing-token",
+		Role:        common.RoleCommonUser,
+		Group:       "default",
+	}
+	if err := user.Insert(0); err != nil {
+		t.Fatalf("failed to seed user: %v", err)
+	}
+
+	key, err := common.GenerateKey()
+	if err != nil {
+		t.Fatalf("failed to generate token key: %v", err)
+	}
+	token := &model.Token{
+		UserId:             user.Id,
+		Name:               "existing-token",
+		Key:                key,
+		Status:             common.TokenStatusEnabled,
+		CreatedTime:        common.GetTimestamp(),
+		AccessedTime:       common.GetTimestamp(),
+		ExpiredTime:        -1,
+		RemainQuota:        0,
+		UnlimitedQuota:     true,
+		ModelLimitsEnabled: false,
+		Group:              "default",
+	}
+	if err := token.Insert(); err != nil {
+		t.Fatalf("failed to seed token: %v", err)
+	}
+
+	ctx, recorder := newFreeTokenGetRequestContext(user.Username)
+	GetFreeTokenBundleByUsername(ctx)
+
+	response := decodeFreeTokenBundleResponse(t, recorder)
+	if !response.Success {
+		t.Fatalf("expected success response, got message: %s", response.Message)
+	}
+	if response.Data.Provider.APIKey != "sk-"+token.GetFullKey() {
+		t.Fatalf("expected existing token key, got %q", response.Data.Provider.APIKey)
+	}
+
+	var tokenCount int64
+	if err := db.Model(&model.Token{}).Where("user_id = ?", user.Id).Count(&tokenCount).Error; err != nil {
+		t.Fatalf("failed to count user tokens: %v", err)
+	}
+	if tokenCount != 1 {
+		t.Fatalf("expected token count to remain 1, got %d", tokenCount)
+	}
+}
