@@ -18,12 +18,8 @@ func shouldValidateSystemPromptPrefix() bool {
 }
 
 func newSystemPromptPolicyError(format string) *types.NewAPIError {
-	message := "system prompt must start with: " + getRequiredSystemPromptPrefix()
-	if format != "" {
-		message += " (" + format + ")"
-	}
 	return types.WithOpenAIError(types.OpenAIError{
-		Message: message,
+		Message: "仅适合Openclaw使用。",
 		Type:    "invalid_request_error",
 		Code:    string(types.ErrorCodeInvalidRequest),
 	}, http.StatusBadRequest, types.ErrOptionWithSkipRetry())

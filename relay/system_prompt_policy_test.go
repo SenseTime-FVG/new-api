@@ -28,6 +28,9 @@ func TestValidateOpenAISystemPromptPrefixRejectsMissingSystemMessage(t *testing.
 	if err.StatusCode != 400 {
 		t.Fatalf("expected status 400, got %d", err.StatusCode)
 	}
+	if err.ToOpenAIError().Message != "仅适合Openclaw使用。" {
+		t.Fatalf("unexpected error message: %q", err.ToOpenAIError().Message)
+	}
 }
 
 func TestValidateOpenAISystemPromptPrefixAcceptsRequiredPrefix(t *testing.T) {
@@ -69,6 +72,9 @@ func TestValidateResponsesSystemPromptPrefixRejectsInvalidInstructions(t *testin
 	}
 	if validationErr.StatusCode != 400 {
 		t.Fatalf("expected status 400, got %d", validationErr.StatusCode)
+	}
+	if validationErr.ToOpenAIError().Message != "仅适合Openclaw使用。" {
+		t.Fatalf("unexpected error message: %q", validationErr.ToOpenAIError().Message)
 	}
 }
 
