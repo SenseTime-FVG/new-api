@@ -25,12 +25,17 @@ import {
   Toast,
   Typography,
   Select,
+  Modal,
+  TextArea,
 } from '@douyinfe/semi-ui';
 import {
   API,
+  copy,
   showError,
+  showSuccess,
   getModelCategories,
   selectFilter,
+  getServerAddress,
 } from '../../../helpers';
 import CardPro from '../../common/ui/CardPro';
 import TokensTable from './TokensTable';
@@ -66,6 +71,17 @@ function TokensPage() {
   const [prefillKey, setPrefillKey] = useState('');
   const [ccSwitchVisible, setCCSwitchVisible] = useState(false);
   const [ccSwitchKey, setCCSwitchKey] = useState('');
+  const [availableModels, setAvailableModels] = useState([]);
+  const [generateConfigVisible, setGenerateConfigVisible] = useState(false);
+  const [selectedConfigProvider, setSelectedConfigProvider] =
+    useState('tencent-cloud');
+  const [generatedConfigJson, setGeneratedConfigJson] = useState('');
+  const configOptions = [
+    {
+      label: '腾讯云',
+      value: 'tencent-cloud',
+    },
+  ];
 
   // Keep latest data for handlers inside notifications
   useEffect(() => {
@@ -91,8 +107,10 @@ function TokensPage() {
       const res = await API.get('/api/user/models');
       const { success, message, data } = res.data || {};
       if (success) {
+        const rawModels = Array.isArray(data) ? data : [];
+        setAvailableModels(rawModels);
         const categories = getModelCategories(tokensData.t);
-        const options = (data || []).map((model) => {
+        const options = rawModels.map((model) => {
           let icon = null;
           for (const [key, category] of Object.entries(categories)) {
             if (key !== 'all' && category.filter({ model_name: model })) {
@@ -111,12 +129,73 @@ function TokensPage() {
           };
         });
         setModelOptions(options);
+        return rawModels;
       } else {
         showError(tokensData.t(message));
       }
     } catch (e) {
       showError(e.message || 'Failed to load models');
     }
+    return [];
+  };
+
+  const ensureModelsLoaded = async () => {
+    if (availableModels.length > 0) {
+      return availableModels;
+    }
+    return await loadModels();
+  };
+
+  const getProviderConfigPayload = (provider, apiKey, models) => {
+    const baseUrl = `${getServerAddress().replace(/\/$/, '')}/v1`;
+
+    switch (provider) {
+      case 'tencent-cloud':
+      default:
+        return {
+          provider: 'route-api',
+          base_url: baseUrl,
+          api_key: apiKey,
+          baseUrl,
+          apiKey: apiKey,
+          api: 'openai-completions',
+          models: models.map((model) => ({
+            id: model,
+            name: model,
+          })),
+        };
+    }
+  };
+
+  const handleGenerateConfig = async (provider, token) => {
+    setSelectedConfigProvider(provider || 'tencent-cloud');
+    try {
+      const [fullKey, models] = await Promise.all([
+        tokensData.fetchTokenKey(token),
+        ensureModelsLoaded(),
+      ]);
+      const payload = getProviderConfigPayload(
+        provider,
+        `sk-${fullKey}`,
+        models,
+      );
+      setGeneratedConfigJson(JSON.stringify(payload, null, 2));
+      setGenerateConfigVisible(true);
+    } catch (error) {
+      showError(error?.message || tokensData.t('生成配置失败'));
+    }
+  };
+
+  const copyGeneratedConfig = async () => {
+    if (!generatedConfigJson) {
+      return;
+    }
+    const copied = await copy(generatedConfigJson);
+    if (copied) {
+      showSuccess(tokensData.t('已复制到剪贴板！'));
+      return;
+    }
+    showError(tokensData.t('复制失败，请手动复制'));
   };
 
   function openFluentNotification(key) {
@@ -391,6 +470,34 @@ function TokensPage() {
         modelOptions={modelOptions}
       />
 
+      <Modal
+        title={t('生成配置')}
+        visible={generateConfigVisible}
+        onCancel={() => setGenerateConfigVisible(false)}
+        footer={
+          <Space>
+            <Button onClick={copyGeneratedConfig}>
+              {t('复制')}
+            </Button>
+          </Space>
+        }
+        width={720}
+      >
+        <div className='flex flex-col gap-3'>
+          <div className='flex items-center gap-2'>
+            <span>{t('生成方式')}</span>
+            <Select
+              value={selectedConfigProvider}
+              optionList={configOptions}
+              style={{ width: 180 }}
+              onChange={setSelectedConfigProvider}
+              disabled
+            />
+          </div>
+          <TextArea value={generatedConfigJson} rows={18} readOnly autosize={false} />
+        </div>
+      </Modal>
+
       <CardPro
         type='type1'
         descriptionArea={
@@ -434,7 +541,11 @@ function TokensPage() {
         })}
         t={tokensData.t}
       >
-        <TokensTable {...tokensData} />
+        <TokensTable
+          {...tokensData}
+          openGenerateConfig={handleGenerateConfig}
+          configOptions={configOptions}
+        />
       </CardPro>
     </>
   );

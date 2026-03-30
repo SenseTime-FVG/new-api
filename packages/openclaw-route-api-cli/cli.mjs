@@ -19,6 +19,7 @@ function parseArgs(argv) {
     username: "",
     baseUrl: DEFAULT_BASE_URL,
     configPath: process.env.OPENCLAW_CONFIG_PATH || DEFAULT_CONFIG_PATH,
+    target: "native",
     help: false,
   };
 
@@ -38,6 +39,11 @@ function parseArgs(argv) {
     }
     if (arg === "--config") {
       options.configPath = args[i + 1] || "";
+      i += 1;
+      continue;
+    }
+    if (arg === "--target") {
+      options.target = args[i + 1] || "";
       i += 1;
       continue;
     }
@@ -61,6 +67,7 @@ function printHelp() {
   选项:
     --base-url   覆盖 new-api 服务地址，默认 ${DEFAULT_BASE_URL}
     --config     覆盖 OpenClaw 配置路径，默认 ${DEFAULT_CONFIG_PATH}
+    --target     输出目标，支持 native / tencent，默认 native
     -h, --help   显示帮助信息
 `);
 }
@@ -163,6 +170,24 @@ function validateBundle(bundle) {
   return providerConfig;
 }
 
+function buildTencentConfig(providerConfig) {
+  const normalizedProvider =
+    typeof providerConfig?.provider === "string" && providerConfig.provider.trim()
+      ? providerConfig.provider.trim()
+      : DEFAULT_PROVIDER_NAME;
+  const normalizedBaseUrl =
+    typeof providerConfig?.baseUrl === "string" && providerConfig.baseUrl.trim() ? providerConfig.baseUrl.trim() : "";
+  const normalizedApiKey =
+    typeof providerConfig?.apiKey === "string" && providerConfig.apiKey.trim() ? providerConfig.apiKey.trim() : "";
+
+  return {
+    provider: normalizedProvider,
+    base_url: normalizedBaseUrl,
+    api_key: normalizedApiKey,
+    ...providerConfig,
+  };
+}
+
 async function main() {
   const options = parseArgs(process.argv);
   if (options.help) {
@@ -176,17 +201,32 @@ async function main() {
   if (!options.baseUrl || !options.baseUrl.trim()) {
     throw new Error("base url is required");
   }
-  if (!options.configPath || !options.configPath.trim()) {
+  if (!options.target || !options.target.trim()) {
+    throw new Error("target is required");
+  }
+
+  const target = options.target.trim();
+  if (!["native", "tencent"].includes(target)) {
+    throw new Error(`unsupported target: ${target}`);
+  }
+
+  if (target === "native" && (!options.configPath || !options.configPath.trim())) {
     throw new Error("config path is required");
   }
 
   const username = options.username.trim();
-  log(`正在获取用户 ${username} 的 route-api 配置`);
+  log(`正在获取用户 ${username} 的 route-api 配置，target=${target}`);
 
   const encodedUsername = encodeURIComponent(username);
   const result = await requestJson(options.baseUrl.trim(), `/api/free-token?username=${encodedUsername}`);
   const bundle = result?.data;
   const providerConfig = validateBundle(bundle);
+
+  if (target === "tencent") {
+    console.log(JSON.stringify(buildTencentConfig(providerConfig), null, 2));
+    return;
+  }
+
   const updateResult = await updateOpenClawConfig(options.configPath.trim(), providerConfig);
 
   console.log(
