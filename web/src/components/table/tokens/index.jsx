@@ -35,7 +35,6 @@ import {
   showSuccess,
   getModelCategories,
   selectFilter,
-  getServerAddress,
 } from '../../../helpers';
 import CardPro from '../../common/ui/CardPro';
 import TokensTable from './TokensTable';
@@ -75,6 +74,8 @@ function TokensPage() {
   const [generateConfigVisible, setGenerateConfigVisible] = useState(false);
   const [selectedConfigProvider, setSelectedConfigProvider] =
     useState('tencent-cloud');
+  const [selectedConfigModel, setSelectedConfigModel] = useState('');
+  const [generatedConfigKey, setGeneratedConfigKey] = useState('');
   const [generatedConfigJson, setGeneratedConfigJson] = useState('');
   const configOptions = [
     {
@@ -146,23 +147,19 @@ function TokensPage() {
     return await loadModels();
   };
 
-  const getProviderConfigPayload = (provider, apiKey, models) => {
-    const baseUrl = `${getServerAddress().replace(/\/$/, '')}/v1`;
-
+  const getProviderConfigPayload = (provider, apiKey, model) => {
     switch (provider) {
       case 'tencent-cloud':
       default:
         return {
           provider: 'route-api',
-          base_url: baseUrl,
+          base_url: 'http://routeapi.net/v1',
           api_key: apiKey,
-          baseUrl,
-          apiKey: apiKey,
           api: 'openai-completions',
-          models: models.map((model) => ({
+          model: {
             id: model,
             name: model,
-          })),
+          },
         };
     }
   };
@@ -174,17 +171,27 @@ function TokensPage() {
         tokensData.fetchTokenKey(token),
         ensureModelsLoaded(),
       ]);
-      const payload = getProviderConfigPayload(
-        provider,
-        `sk-${fullKey}`,
-        models,
-      );
-      setGeneratedConfigJson(JSON.stringify(payload, null, 2));
+      const defaultModel =
+        models.find((model) => model === 'gpt-5.4') || models[0] || '';
+      setGeneratedConfigKey(`sk-${fullKey}`);
+      setSelectedConfigModel(defaultModel);
       setGenerateConfigVisible(true);
     } catch (error) {
       showError(error?.message || tokensData.t('生成配置失败'));
     }
   };
+
+  useEffect(() => {
+    if (!generatedConfigKey || !selectedConfigModel) {
+      return;
+    }
+    const payload = getProviderConfigPayload(
+      selectedConfigProvider,
+      generatedConfigKey,
+      selectedConfigModel,
+    );
+    setGeneratedConfigJson(JSON.stringify(payload, null, 2));
+  }, [generatedConfigKey, selectedConfigModel, selectedConfigProvider]);
 
   const copyGeneratedConfig = async () => {
     if (!generatedConfigJson) {
@@ -473,7 +480,12 @@ function TokensPage() {
       <Modal
         title={t('生成配置')}
         visible={generateConfigVisible}
-        onCancel={() => setGenerateConfigVisible(false)}
+        onCancel={() => {
+          setGenerateConfigVisible(false);
+          setGeneratedConfigKey('');
+          setSelectedConfigModel('');
+          setGeneratedConfigJson('');
+        }}
         footer={
           <Space>
             <Button onClick={copyGeneratedConfig}>
@@ -492,6 +504,17 @@ function TokensPage() {
               style={{ width: 180 }}
               onChange={setSelectedConfigProvider}
               disabled
+            />
+            <Select
+              placeholder={t('请选择模型')}
+              value={selectedConfigModel || undefined}
+              optionList={modelOptions}
+              onChange={setSelectedConfigModel}
+              filter={selectFilter}
+              style={{ width: 240 }}
+              showClear={false}
+              searchable
+              emptyContent={t('暂无数据')}
             />
           </div>
           <TextArea value={generatedConfigJson} rows={18} readOnly autosize={false} />
