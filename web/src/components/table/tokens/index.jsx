@@ -152,7 +152,7 @@ function TokensPage() {
       case 'tencent-cloud':
       default:
         return {
-          provider: 'route-api',
+          provider: `routeapi-${model}`,
           base_url: 'http://routeapi.net/v1',
           api_key: apiKey,
           api: 'openai-completions',
