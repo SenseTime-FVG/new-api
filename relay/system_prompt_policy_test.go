@@ -78,6 +78,44 @@ func TestValidateResponsesSystemPromptPrefixRejectsInvalidInstructions(t *testin
 	}
 }
 
+func TestValidateOpenAISystemPromptPrefixAcceptsAnyConfiguredPrefix(t *testing.T) {
+	prefix := common.SystemPromptPrefix
+	common.SystemPromptPrefix = "You are a personal assistant running inside OpenClaw.|You are an internal coding agent."
+	defer func() {
+		common.SystemPromptPrefix = prefix
+	}()
+
+	request := &dto.GeneralOpenAIRequest{
+		Model: "gpt-4o",
+		Messages: []dto.Message{
+			{Role: "system", Content: "You are an internal coding agent.\nBe concise."},
+		},
+	}
+
+	if err := validateOpenAISystemPromptPrefix(request); err != nil {
+		t.Fatalf("expected validation success with secondary prefix, got %v", err)
+	}
+}
+
+func TestValidateResponsesSystemPromptPrefixAcceptsAnyConfiguredPrefix(t *testing.T) {
+	prefix := common.SystemPromptPrefix
+	common.SystemPromptPrefix = "You are a personal assistant running inside OpenClaw.|You are an internal coding agent."
+	defer func() {
+		common.SystemPromptPrefix = prefix
+	}()
+
+	request := &dto.OpenAIResponsesRequest{}
+	instructions, err := common.Marshal("You are an internal coding agent.\nFollow repository rules.")
+	if err != nil {
+		t.Fatalf("marshal instructions: %v", err)
+	}
+	request.Instructions = instructions
+
+	if err := validateResponsesSystemPromptPrefix(request); err != nil {
+		t.Fatalf("expected validation success with pipe-delimited prefixes, got %v", err)
+	}
+}
+
 func TestValidateSystemPromptPrefixCanBeDisabledWhenPrefixEmpty(t *testing.T) {
 	prefix := common.SystemPromptPrefix
 	common.SystemPromptPrefix = ""

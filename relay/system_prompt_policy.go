@@ -9,12 +9,24 @@ import (
 	"github.com/QuantumNous/new-api/types"
 )
 
-func getRequiredSystemPromptPrefix() string {
-	return strings.TrimSpace(appcommon.SystemPromptPrefix)
+func getRequiredSystemPromptPrefixes() []string {
+	raw := strings.TrimSpace(appcommon.SystemPromptPrefix)
+	if raw == "" {
+		return nil
+	}
+	parts := strings.Split(raw, "|")
+	prefixes := make([]string, 0, len(parts))
+	for _, part := range parts {
+		prefix := strings.TrimSpace(part)
+		if prefix != "" {
+			prefixes = append(prefixes, prefix)
+		}
+	}
+	return prefixes
 }
 
 func shouldValidateSystemPromptPrefix() bool {
-	return getRequiredSystemPromptPrefix() != ""
+	return len(getRequiredSystemPromptPrefixes()) > 0
 }
 
 func newSystemPromptPolicyError(format string) *types.NewAPIError {
@@ -26,7 +38,13 @@ func newSystemPromptPolicyError(format string) *types.NewAPIError {
 }
 
 func hasRequiredSystemPromptPrefix(text string) bool {
-	return strings.HasPrefix(strings.TrimSpace(text), getRequiredSystemPromptPrefix())
+	trimmedText := strings.TrimSpace(text)
+	for _, prefix := range getRequiredSystemPromptPrefixes() {
+		if strings.HasPrefix(trimmedText, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 func validateOpenAISystemPromptPrefix(request *dto.GeneralOpenAIRequest) *types.NewAPIError {
