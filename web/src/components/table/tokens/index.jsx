@@ -147,12 +147,18 @@ function TokensPage() {
     return await loadModels();
   };
 
+  const sanitizeProviderName = (value) => {
+    return String(value || '').replace(/[^A-Za-z0-9_-]/g, '');
+  };
+
   const getProviderConfigPayload = (provider, apiKey, model) => {
+    const sanitizedProvider = sanitizeProviderName(`routeapi-${model}`);
+
     switch (provider) {
       case 'tencent-cloud':
       default:
         return {
-          provider: `routeapi-${model}`,
+          provider: sanitizedProvider,
           base_url: 'http://routeapi.net/v1',
           api_key: apiKey,
           api: 'openai-completions',
