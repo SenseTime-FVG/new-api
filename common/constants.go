@@ -83,10 +83,17 @@ var RelayArchiveStorageType = "local"
 var RelayArchiveFlushInterval = 600
 var RelayArchiveMemorySize = 64 * 1024 * 1024
 var RelayArchiveDir = "relay-archive"
+var RelayArchivePrefix = ""
 var RelayArchiveOSSEndpoint = ""
 var RelayArchiveOSSBucket = ""
 var RelayArchiveOSSAccessKeyID = ""
 var RelayArchiveOSSAccessKeySecret = ""
+var RelayArchiveS3Endpoint = ""
+var RelayArchiveS3Region = ""
+var RelayArchiveS3Bucket = ""
+var RelayArchiveS3AccessKeyID = ""
+var RelayArchiveS3SecretAccessKey = ""
+var RelayArchiveS3UsePathStyle = false
 
 var TLSInsecureSkipVerify bool
 var InsecureTLSConfig = &tls.Config{InsecureSkipVerify: true}

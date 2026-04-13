@@ -135,6 +135,7 @@ func InitOptionMap() {
 	common.OptionMap["RelayArchiveFlushInterval"] = strconv.Itoa(common.RelayArchiveFlushInterval)
 	common.OptionMap["RelayArchiveMemorySize"] = strconv.Itoa(common.RelayArchiveMemorySize)
 	common.OptionMap["RelayArchiveDir"] = common.RelayArchiveDir
+	common.OptionMap["RelayArchivePrefix"] = common.RelayArchivePrefix
 	common.OptionMap["DataExportInterval"] = strconv.Itoa(common.DataExportInterval)
 	common.OptionMap["DataExportDefaultTime"] = common.DataExportDefaultTime
 	common.OptionMap["DefaultCollapseSidebar"] = strconv.FormatBool(common.DefaultCollapseSidebar)
@@ -351,6 +352,8 @@ func updateOptionMap(key string, value string) (err error) {
 		common.RelayArchiveMemorySize, _ = strconv.Atoi(value)
 	case "RelayArchiveDir":
 		common.RelayArchiveDir = value
+	case "RelayArchivePrefix":
+		common.RelayArchivePrefix = value
 	case "USDExchangeRate":
 		operation_setting.USDExchangeRate, _ = strconv.ParseFloat(value, 64)
 	case "MinTopUp":

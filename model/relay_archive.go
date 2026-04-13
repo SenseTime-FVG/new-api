@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"compress/gzip"
+	"context"
 	cryptorand "crypto/rand"
 	"fmt"
 	"io"
@@ -16,6 +17,10 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/aliyun/aliyun-oss-go-sdk/oss"
+	"github.com/aws/aws-sdk-go-v2/aws"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 )
 
 type RelayArchiveRecord struct {
@@ -172,7 +177,14 @@ func randomRelayArchiveSuffix(n int) string {
 
 func buildRelayArchiveObjectName() string {
 	now := time.Now()
-	return now.Format("20060102") + "/" + now.Format("150405") + "-" + randomRelayArchiveSuffix(6) + ".jsonl.gz"
+	objectName := now.Format("20060102") + "/" + now.Format("150405") + "-" + randomRelayArchiveSuffix(6) + ".jsonl.gz"
+	prefix := strings.TrimSpace(common.RelayArchivePrefix)
+	prefix = strings.ReplaceAll(prefix, "\\", "/")
+	prefix = strings.Trim(prefix, "/")
+	if prefix == "" {
+		return objectName
+	}
+	return prefix + "/" + objectName
 }
 
 func buildRelayArchivePayload(records [][]byte) ([]byte, error) {
@@ -204,6 +216,8 @@ func writeRelayArchivePayload(payload []byte) (string, error) {
 		return writeRelayArchiveToLocal(objectName, payload)
 	case "aliyun_oss", "aliyun-oss", "oss":
 		return writeRelayArchiveToOSS(objectName, payload)
+	case "s3":
+		return writeRelayArchiveToS3(objectName, payload)
 	default:
 		return "", fmt.Errorf("unsupported relay archive storage type: %s", common.RelayArchiveStorageType)
 	}
@@ -242,6 +256,48 @@ func writeRelayArchiveToOSS(objectName string, payload []byte) (string, error) {
 		return "", err
 	}
 	return "oss://" + common.RelayArchiveOSSBucket + "/" + objectName, nil
+}
+
+func writeRelayArchiveToS3(objectName string, payload []byte) (string, error) {
+	if common.RelayArchiveS3Bucket == "" || common.RelayArchiveS3AccessKeyID == "" || common.RelayArchiveS3SecretAccessKey == "" {
+		return "", fmt.Errorf("s3 relay archive config is incomplete")
+	}
+	region := strings.TrimSpace(common.RelayArchiveS3Region)
+	if region == "" {
+		region = "us-east-1"
+	}
+
+	options := make([]func(*awsconfig.LoadOptions) error, 0, 3)
+	options = append(options,
+		awsconfig.WithRegion(region),
+		awsconfig.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(
+			common.RelayArchiveS3AccessKeyID,
+			common.RelayArchiveS3SecretAccessKey,
+			"",
+		)),
+	)
+	if common.RelayArchiveS3Endpoint != "" {
+		options = append(options, awsconfig.WithBaseEndpoint(common.RelayArchiveS3Endpoint))
+	}
+
+	cfg, err := awsconfig.LoadDefaultConfig(context.Background(), options...)
+	if err != nil {
+		return "", err
+	}
+
+	client := s3.NewFromConfig(cfg, func(o *s3.Options) {
+		o.UsePathStyle = common.RelayArchiveS3UsePathStyle
+	})
+	_, err = client.PutObject(context.Background(), &s3.PutObjectInput{
+		Bucket:      aws.String(common.RelayArchiveS3Bucket),
+		Key:         aws.String(objectName),
+		Body:        bytes.NewReader(payload),
+		ContentType: aws.String("application/gzip"),
+	})
+	if err != nil {
+		return "", err
+	}
+	return "s3://" + common.RelayArchiveS3Bucket + "/" + objectName, nil
 }
 
 func RelayArchiveBody(body []byte) (string, int) {

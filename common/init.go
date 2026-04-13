@@ -108,10 +108,17 @@ func InitEnv() {
 	RelayArchiveFlushInterval = GetEnvOrDefault("RELAY_ARCHIVE_FLUSH_INTERVAL", 600)
 	RelayArchiveMemorySize = GetEnvOrDefault("RELAY_ARCHIVE_MEMORY_SIZE", 64*1024*1024)
 	RelayArchiveDir = GetEnvOrDefaultString("RELAY_ARCHIVE_DIR", "relay-archive")
+	RelayArchivePrefix = GetEnvOrDefaultString("RELAY_ARCHIVE_PREFIX", "")
 	RelayArchiveOSSEndpoint = GetEnvOrDefaultString("RELAY_ARCHIVE_OSS_ENDPOINT", "")
 	RelayArchiveOSSBucket = GetEnvOrDefaultString("RELAY_ARCHIVE_OSS_BUCKET", "")
 	RelayArchiveOSSAccessKeyID = GetEnvOrDefaultString("RELAY_ARCHIVE_OSS_ACCESS_KEY_ID", "")
 	RelayArchiveOSSAccessKeySecret = GetEnvOrDefaultString("RELAY_ARCHIVE_OSS_ACCESS_KEY_SECRET", "")
+	RelayArchiveS3Endpoint = GetEnvOrDefaultString("RELAY_ARCHIVE_S3_ENDPOINT", "")
+	RelayArchiveS3Region = GetEnvOrDefaultString("RELAY_ARCHIVE_S3_REGION", "")
+	RelayArchiveS3Bucket = GetEnvOrDefaultString("RELAY_ARCHIVE_S3_BUCKET", "")
+	RelayArchiveS3AccessKeyID = GetEnvOrDefaultString("RELAY_ARCHIVE_S3_ACCESS_KEY_ID", "")
+	RelayArchiveS3SecretAccessKey = GetEnvOrDefaultString("RELAY_ARCHIVE_S3_SECRET_ACCESS_KEY", "")
+	RelayArchiveS3UsePathStyle = GetEnvOrDefaultBool("RELAY_ARCHIVE_S3_USE_PATH_STYLE", false)
 	TrustedProxies = parseEnvStringList(GetEnvOrDefaultString("TRUSTED_PROXIES", "172.16.0.0/12"))
 
 	// Initialize string variables with GetEnvOrDefaultString
