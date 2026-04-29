@@ -1,0 +1,16 @@
+{
+  "name": "@ddaaee11/openclaw-route-api-cli",
+  "version": "0.1.5",
+  "description": "Fetch route-api provider config by username and update OpenClaw config",
+  "bin": {
+    "route-api-installer": "cli.mjs"
+  },
+  "type": "module",
+  "files": [
+    "cli.mjs"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}

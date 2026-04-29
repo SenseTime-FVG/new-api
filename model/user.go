@@ -45,6 +45,7 @@ type User struct {
 	AffQuota         int            `json:"aff_quota" gorm:"type:int;default:0;column:aff_quota"`           // 邀请剩余额度
 	AffHistoryQuota  int            `json:"aff_history_quota" gorm:"type:int;default:0;column:aff_history"` // 邀请历史额度
 	InviterId        int            `json:"inviter_id" gorm:"type:int;column:inviter_id;index"`
+	RegisterIP       string         `json:"register_ip" gorm:"type:varchar(64);column:register_ip"`
 	DeletedAt        gorm.DeletedAt `gorm:"index"`
 	LinuxDOId        string         `json:"linux_do_id" gorm:"column:linux_do_id;index"`
 	Setting          string         `json:"setting" gorm:"type:text;column:setting"`
@@ -188,6 +189,33 @@ func GetMaxUserId() int {
 	var user User
 	DB.Unscoped().Last(&user)
 	return user.Id
+}
+
+type RegisterLimitError struct {
+	Limit   int
+	Current int64
+}
+
+func (e *RegisterLimitError) Error() string {
+	return fmt.Sprintf("系统注册用户数已达上限，当前已注册 %d 个用户，上限为 %d", e.Current, e.Limit)
+}
+
+func CheckRegisterUserLimit() error {
+	if common.RegisterUserLimit <= 0 {
+		return nil
+	}
+
+	var total int64
+	if err := DB.Model(&User{}).Count(&total).Error; err != nil {
+		return err
+	}
+	if total >= int64(common.RegisterUserLimit) {
+		return &RegisterLimitError{
+			Limit:   common.RegisterUserLimit,
+			Current: total,
+		}
+	}
+	return nil
 }
 
 func GetAllUsers(pageInfo *common.PageInfo) (users []*User, total int64, err error) {

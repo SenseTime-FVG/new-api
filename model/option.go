@@ -44,9 +44,12 @@ func InitOptionMap() {
 	common.OptionMap["WeChatAuthEnabled"] = strconv.FormatBool(common.WeChatAuthEnabled)
 	common.OptionMap["TurnstileCheckEnabled"] = strconv.FormatBool(common.TurnstileCheckEnabled)
 	common.OptionMap["RegisterEnabled"] = strconv.FormatBool(common.RegisterEnabled)
+	common.OptionMap["RegisterIPLimitCount"] = strconv.Itoa(common.RegisterIPLimitCount)
+	common.OptionMap["RegisterIPLimitWindowDays"] = strconv.Itoa(common.RegisterIPLimitWindowDays)
 	common.OptionMap["AutomaticDisableChannelEnabled"] = strconv.FormatBool(common.AutomaticDisableChannelEnabled)
 	common.OptionMap["AutomaticEnableChannelEnabled"] = strconv.FormatBool(common.AutomaticEnableChannelEnabled)
 	common.OptionMap["LogConsumeEnabled"] = strconv.FormatBool(common.LogConsumeEnabled)
+	common.OptionMap["RelayArchiveEnabled"] = strconv.FormatBool(common.RelayArchiveEnabled)
 	common.OptionMap["DisplayInCurrencyEnabled"] = strconv.FormatBool(common.DisplayInCurrencyEnabled)
 	common.OptionMap["DisplayTokenStatEnabled"] = strconv.FormatBool(common.DisplayTokenStatEnabled)
 	common.OptionMap["DrawingEnabled"] = strconv.FormatBool(common.DrawingEnabled)
@@ -157,6 +160,11 @@ func InitOptionMap() {
 	//common.OptionMap["ChatLink2"] = common.ChatLink2
 	common.OptionMap["QuotaPerUnit"] = strconv.FormatFloat(common.QuotaPerUnit, 'f', -1, 64)
 	common.OptionMap["RetryTimes"] = strconv.Itoa(common.RetryTimes)
+	common.OptionMap["RelayArchiveStorageType"] = common.RelayArchiveStorageType
+	common.OptionMap["RelayArchiveFlushInterval"] = strconv.Itoa(common.RelayArchiveFlushInterval)
+	common.OptionMap["RelayArchiveMemorySize"] = strconv.Itoa(common.RelayArchiveMemorySize)
+	common.OptionMap["RelayArchiveDir"] = common.RelayArchiveDir
+	common.OptionMap["RelayArchivePrefix"] = common.RelayArchivePrefix
 	common.OptionMap["DataExportInterval"] = strconv.Itoa(common.DataExportInterval)
 	common.OptionMap["DataExportDefaultTime"] = common.DataExportDefaultTime
 	common.OptionMap["DefaultCollapseSidebar"] = strconv.FormatBool(common.DefaultCollapseSidebar)
@@ -277,6 +285,8 @@ func updateOptionMap(key string, value string) (err error) {
 			common.AutomaticEnableChannelEnabled = boolValue
 		case "LogConsumeEnabled":
 			common.LogConsumeEnabled = boolValue
+		case "RelayArchiveEnabled":
+			common.RelayArchiveEnabled = boolValue
 		case "DisplayInCurrencyEnabled":
 			// 兼容旧字段：同步到新配置 general_setting.quota_display_type（运行时生效）
 			// true -> USD, false -> TOKENS
@@ -365,6 +375,16 @@ func updateOptionMap(key string, value string) (err error) {
 		operation_setting.EpayKey = value
 	case "Price":
 		operation_setting.Price, _ = strconv.ParseFloat(value, 64)
+	case "RelayArchiveStorageType":
+		common.RelayArchiveStorageType = value
+	case "RelayArchiveFlushInterval":
+		common.RelayArchiveFlushInterval, _ = strconv.Atoi(value)
+	case "RelayArchiveMemorySize":
+		common.RelayArchiveMemorySize, _ = strconv.Atoi(value)
+	case "RelayArchiveDir":
+		common.RelayArchiveDir = value
+	case "RelayArchivePrefix":
+		common.RelayArchivePrefix = value
 	case "USDExchangeRate":
 		operation_setting.USDExchangeRate, _ = strconv.ParseFloat(value, 64)
 	case "MinTopUp":
@@ -475,6 +495,10 @@ func updateOptionMap(key string, value string) (err error) {
 		common.TurnstileSiteKey = value
 	case "TurnstileSecretKey":
 		common.TurnstileSecretKey = value
+	case "RegisterIPLimitCount":
+		common.RegisterIPLimitCount, _ = strconv.Atoi(value)
+	case "RegisterIPLimitWindowDays":
+		common.RegisterIPLimitWindowDays, _ = strconv.Atoi(value)
 	case "QuotaForNewUser":
 		common.QuotaForNewUser, _ = strconv.Atoi(value)
 	case "QuotaForInviter":

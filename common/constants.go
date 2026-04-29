@@ -69,6 +69,11 @@ var WeChatAuthEnabled = false
 var TelegramOAuthEnabled = false
 var TurnstileCheckEnabled = false
 var RegisterEnabled = true
+var RegisterUserLimit = 0
+var RegisterIPLimitCount = 0
+var RegisterIPLimitWindowDays = 0
+var DisableOtherUserCreation = false
+var FreeTokenAPIKey = ""
 
 var EmailDomainRestrictionEnabled = false // 是否启用邮箱域名限制
 var EmailAliasRestrictionEnabled = false  // 是否启用邮箱别名限制
@@ -92,6 +97,22 @@ var DebugEnabled bool
 var MemoryCacheEnabled bool
 
 var LogConsumeEnabled = true
+var RelayArchiveEnabled = false
+var RelayArchiveStorageType = "local"
+var RelayArchiveFlushInterval = 600
+var RelayArchiveMemorySize = 64 * 1024 * 1024
+var RelayArchiveDir = "relay-archive"
+var RelayArchivePrefix = ""
+var RelayArchiveOSSEndpoint = ""
+var RelayArchiveOSSBucket = ""
+var RelayArchiveOSSAccessKeyID = ""
+var RelayArchiveOSSAccessKeySecret = ""
+var RelayArchiveS3Endpoint = ""
+var RelayArchiveS3Region = ""
+var RelayArchiveS3Bucket = ""
+var RelayArchiveS3AccessKeyID = ""
+var RelayArchiveS3SecretAccessKey = ""
+var RelayArchiveS3UsePathStyle = false
 
 var TLSInsecureSkipVerify bool
 var InsecureTLSConfig = &tls.Config{InsecureSkipVerify: true}
@@ -119,6 +140,7 @@ var TurnstileSecretKey = ""
 
 var TelegramBotToken = ""
 var TelegramBotName = ""
+var TrustedProxies = []string{"172.16.0.0/12"}
 
 var QuotaForNewUser = 0
 var QuotaForInviter = 0
@@ -156,6 +178,8 @@ var GeminiSafetySetting string
 
 // https://docs.cohere.com/docs/safety-modes Type; NONE/CONTEXTUAL/STRICT
 var CohereSafetySetting string
+
+var SystemPromptPrefix = ""
 
 const (
 	RequestIdKey = "X-Oneapi-Request-Id"

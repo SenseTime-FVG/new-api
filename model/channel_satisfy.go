@@ -21,11 +21,16 @@ func IsChannelEnabledForGroupModel(group string, modelName string, channelID int
 	}
 
 	if isChannelIDInList(group2model2channels[group][modelName], channelID) {
-		return true
+		channel, ok := channelsIDM[channelID]
+		return ok && !channel.IsUsedQuotaLimitReached()
 	}
 	normalized := ratio_setting.FormatMatchingModelName(modelName)
 	if normalized != "" && normalized != modelName {
-		return isChannelIDInList(group2model2channels[group][normalized], channelID)
+		if !isChannelIDInList(group2model2channels[group][normalized], channelID) {
+			return false
+		}
+		channel, ok := channelsIDM[channelID]
+		return ok && !channel.IsUsedQuotaLimitReached()
 	}
 	return false
 }
@@ -48,7 +53,8 @@ func isChannelEnabledForGroupModelDB(group string, modelName string, channelID i
 		Where(commonGroupCol+" = ? and model = ? and channel_id = ? and enabled = ?", group, modelName, channelID, true).
 		Count(&count).Error
 	if err == nil && count > 0 {
-		return true
+		channel, channelErr := GetChannelById(channelID, true)
+		return channelErr == nil && channel != nil && !channel.IsUsedQuotaLimitReached()
 	}
 	normalized := ratio_setting.FormatMatchingModelName(modelName)
 	if normalized == "" || normalized == modelName {
@@ -58,7 +64,11 @@ func isChannelEnabledForGroupModelDB(group string, modelName string, channelID i
 	err = DB.Model(&Ability{}).
 		Where(commonGroupCol+" = ? and model = ? and channel_id = ? and enabled = ?", group, normalized, channelID, true).
 		Count(&count).Error
-	return err == nil && count > 0
+	if err != nil || count == 0 {
+		return false
+	}
+	channel, channelErr := GetChannelById(channelID, true)
+	return channelErr == nil && channel != nil && !channel.IsUsedQuotaLimitReached()
 }
 
 func isChannelIDInList(list []int, channelID int) bool {

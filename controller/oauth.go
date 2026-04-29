@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -111,6 +112,12 @@ func HandleOAuth(c *gin.Context) {
 			common.ApiErrorI18n(c, i18n.MsgOAuthUserDeleted)
 		case *OAuthRegistrationDisabledError:
 			common.ApiErrorI18n(c, i18n.MsgUserRegisterDisabled)
+		case *OAuthRegistrationLimitReachedError:
+			limitErr := err.(*OAuthRegistrationLimitReachedError)
+			common.ApiErrorI18n(c, i18n.MsgUserRegisterLimitReached, map[string]any{
+				"Current": limitErr.Current,
+				"Limit":   limitErr.Limit,
+			})
 		default:
 			common.ApiError(c, err)
 		}
@@ -233,8 +240,21 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 	}
 
 	// User doesn't exist, create new user if registration is enabled
+	if common.IsOtherUserCreationDisabled() {
+		return nil, &OAuthRegistrationDisabledError{}
+	}
 	if !common.RegisterEnabled {
 		return nil, &OAuthRegistrationDisabledError{}
+	}
+	if err := model.CheckRegisterUserLimit(); err != nil {
+		var registerLimitErr *model.RegisterLimitError
+		if errors.As(err, &registerLimitErr) {
+			return nil, &OAuthRegistrationLimitReachedError{
+				Current: registerLimitErr.Current,
+				Limit:   registerLimitErr.Limit,
+			}
+		}
+		return nil, err
 	}
 
 	// Set up new user
@@ -261,6 +281,7 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 	}
 	user.Role = common.RoleCommonUser
 	user.Status = common.UserStatusEnabled
+	user.RegisterIP = c.ClientIP()
 
 	// Handle affiliate code
 	affCode := session.Get("aff")
@@ -268,6 +289,15 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 	if affCode != nil {
 		inviterId, _ = model.GetUserIdByAffCode(affCode.(string))
 	}
+	reservation, err := common.ReserveRegisterIPSlot(c.ClientIP())
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err := reservation.Rollback(); err != nil {
+			common.SysError("failed to rollback register ip slot: " + err.Error())
+		}
+	}()
 
 	// Use transaction to ensure user creation and OAuth binding are atomic
 	if genericProvider, ok := provider.(*oauth.GenericOAuthProvider); ok {
@@ -326,6 +356,7 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 		// Perform post-transaction tasks
 		user.FinalizeOAuthUserCreation(inviterId)
 	}
+	reservation.Commit()
 
 	return user, nil
 }
@@ -341,6 +372,15 @@ type OAuthRegistrationDisabledError struct{}
 
 func (e *OAuthRegistrationDisabledError) Error() string {
 	return "registration is disabled"
+}
+
+type OAuthRegistrationLimitReachedError struct {
+	Current int64
+	Limit   int
+}
+
+func (e *OAuthRegistrationLimitReachedError) Error() string {
+	return fmt.Sprintf("registration limit reached: %d/%d", e.Current, e.Limit)
 }
 
 // handleOAuthError handles OAuth errors and returns translated message

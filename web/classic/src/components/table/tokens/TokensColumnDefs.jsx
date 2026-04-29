@@ -352,34 +352,20 @@ const renderQuotaUsage = (text, record, t) => {
 const renderOperations = (
   text,
   record,
-  onOpenLink,
+  openGenerateConfig,
+  configOptions,
   setEditingToken,
   setShowEdit,
   manageToken,
   refresh,
   t,
 ) => {
-  let chatsArray = [];
-  try {
-    const raw = localStorage.getItem('chats');
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      for (let i = 0; i < parsed.length; i++) {
-        const item = parsed[i];
-        const name = Object.keys(item)[0];
-        if (!name) continue;
-        chatsArray.push({
-          node: 'item',
-          key: i,
-          name,
-          value: item[name],
-          onClick: () => onOpenLink(name, item[name], record),
-        });
-      }
-    }
-  } catch (_) {
-    showError(t('聊天链接配置错误，请联系管理员'));
-  }
+  const generateConfigArray = (configOptions || []).map((item, index) => ({
+    node: 'item',
+    key: item.value || index,
+    name: item.label,
+    onClick: () => openGenerateConfig(item.value, record),
+  }));
 
   return (
     <Space wrap>
@@ -391,17 +377,21 @@ const renderOperations = (
           size='small'
           type='tertiary'
           onClick={() => {
-            if (chatsArray.length === 0) {
-              showError(t('请联系管理员配置聊天链接'));
+            if (generateConfigArray.length === 0) {
+              showError(t('请先配置生成方式'));
             } else {
-              const first = chatsArray[0];
-              onOpenLink(first.name, first.value, record);
+              const first = configOptions[0];
+              openGenerateConfig(first.value, record);
             }
           }}
         >
-          {t('聊天')}
+          {t('生成配置')}
         </Button>
-        <Dropdown trigger='click' position='bottomRight' menu={chatsArray}>
+        <Dropdown
+          trigger='click'
+          position='bottomRight'
+          menu={generateConfigArray}
+        >
           <Button
             type='tertiary'
             icon={<IconTreeTriangleDown />}
@@ -475,7 +465,8 @@ export const getTokensColumns = ({
   copyTokenKey,
   copyTokenConnectionString,
   manageToken,
-  onOpenLink,
+  openGenerateConfig,
+  configOptions,
   setEditingToken,
   setShowEdit,
   refresh,
@@ -562,7 +553,8 @@ export const getTokensColumns = ({
         renderOperations(
           text,
           record,
-          onOpenLink,
+          openGenerateConfig,
+          configOptions,
           setEditingToken,
           setShowEdit,
           manageToken,

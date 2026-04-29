@@ -104,10 +104,28 @@ func InitEnv() {
 	RelayTimeout = GetEnvOrDefault("RELAY_TIMEOUT", 0)
 	RelayMaxIdleConns = GetEnvOrDefault("RELAY_MAX_IDLE_CONNS", 500)
 	RelayMaxIdleConnsPerHost = GetEnvOrDefault("RELAY_MAX_IDLE_CONNS_PER_HOST", 100)
+	RelayArchiveEnabled = GetEnvOrDefaultBool("RELAY_ARCHIVE_ENABLED", false)
+	RelayArchiveStorageType = GetEnvOrDefaultString("RELAY_ARCHIVE_STORAGE_TYPE", "local")
+	RelayArchiveFlushInterval = GetEnvOrDefault("RELAY_ARCHIVE_FLUSH_INTERVAL", 600)
+	RelayArchiveMemorySize = GetEnvOrDefault("RELAY_ARCHIVE_MEMORY_SIZE", 64*1024*1024)
+	RelayArchiveDir = GetEnvOrDefaultString("RELAY_ARCHIVE_DIR", "relay-archive")
+	RelayArchivePrefix = GetEnvOrDefaultString("RELAY_ARCHIVE_PREFIX", "")
+	RelayArchiveOSSEndpoint = GetEnvOrDefaultString("RELAY_ARCHIVE_OSS_ENDPOINT", "")
+	RelayArchiveOSSBucket = GetEnvOrDefaultString("RELAY_ARCHIVE_OSS_BUCKET", "")
+	RelayArchiveOSSAccessKeyID = GetEnvOrDefaultString("RELAY_ARCHIVE_OSS_ACCESS_KEY_ID", "")
+	RelayArchiveOSSAccessKeySecret = GetEnvOrDefaultString("RELAY_ARCHIVE_OSS_ACCESS_KEY_SECRET", "")
+	RelayArchiveS3Endpoint = GetEnvOrDefaultString("RELAY_ARCHIVE_S3_ENDPOINT", "")
+	RelayArchiveS3Region = GetEnvOrDefaultString("RELAY_ARCHIVE_S3_REGION", "")
+	RelayArchiveS3Bucket = GetEnvOrDefaultString("RELAY_ARCHIVE_S3_BUCKET", "")
+	RelayArchiveS3AccessKeyID = GetEnvOrDefaultString("RELAY_ARCHIVE_S3_ACCESS_KEY_ID", "")
+	RelayArchiveS3SecretAccessKey = GetEnvOrDefaultString("RELAY_ARCHIVE_S3_SECRET_ACCESS_KEY", "")
+	RelayArchiveS3UsePathStyle = GetEnvOrDefaultBool("RELAY_ARCHIVE_S3_USE_PATH_STYLE", false)
+	TrustedProxies = parseEnvStringList(GetEnvOrDefaultString("TRUSTED_PROXIES", "172.16.0.0/12"))
 
 	// Initialize string variables with GetEnvOrDefaultString
 	GeminiSafetySetting = GetEnvOrDefaultString("GEMINI_SAFETY_SETTING", "BLOCK_NONE")
 	CohereSafetySetting = GetEnvOrDefaultString("COHERE_SAFETY_SETTING", "NONE")
+	SystemPromptPrefix = GetEnvOrDefaultString("SYSTEM_PROMPT_PREFIX", "")
 
 	// Initialize rate limit variables
 	GlobalApiRateLimitEnable = GetEnvOrDefaultBool("GLOBAL_API_RATE_LIMIT_ENABLE", true)
@@ -125,7 +143,24 @@ func InitEnv() {
 	SearchRateLimitEnable = GetEnvOrDefaultBool("SEARCH_RATE_LIMIT_ENABLE", true)
 	SearchRateLimitNum = GetEnvOrDefault("SEARCH_RATE_LIMIT", 10)
 	SearchRateLimitDuration = int64(GetEnvOrDefault("SEARCH_RATE_LIMIT_DURATION", 60))
+	RegisterUserLimit = GetEnvOrDefault("REGISTER_USER_LIMIT", 0)
+	RegisterIPLimitCount = GetEnvOrDefault("REGISTER_IP_LIMIT_COUNT", 0)
+	RegisterIPLimitWindowDays = GetEnvOrDefault("REGISTER_IP_LIMIT_WINDOW_DAYS", 0)
+	DisableOtherUserCreation = GetEnvOrDefaultBool("DISABLE_OTHER_USER_CREATION", false)
+	FreeTokenAPIKey = strings.TrimSpace(GetEnvOrDefaultString("FREE_TOKEN_API_KEY", ""))
 	initConstantEnv()
+}
+
+func parseEnvStringList(value string) []string {
+	parts := strings.Split(value, ",")
+	result := make([]string, 0, len(parts))
+	for _, part := range parts {
+		trimmed := strings.TrimSpace(part)
+		if trimmed != "" {
+			result = append(result, trimmed)
+		}
+	}
+	return result
 }
 
 func initConstantEnv() {

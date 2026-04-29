@@ -13,6 +13,7 @@ import (
 
 	common2 "github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relay/helper"
@@ -292,6 +293,7 @@ func DoApiRequest(a Adaptor, c *gin.Context, info *common.RelayInfo, requestBody
 	if err != nil {
 		return nil, fmt.Errorf("get request url failed: %w", err)
 	}
+	requestArchiveBody, requestArchiveBodySize := captureRelayArchiveRequestBody(requestBody)
 	if common2.DebugEnabled {
 		println("fullRequestURL:", fullRequestURL)
 	}
@@ -311,6 +313,7 @@ func DoApiRequest(a Adaptor, c *gin.Context, info *common.RelayInfo, requestBody
 		return nil, err
 	}
 	applyHeaderOverrideToRequest(req, headerOverride)
+	attachRelayArchiveRecord(c, info, req, fullRequestURL, requestArchiveBody, requestArchiveBodySize)
 	resp, err := doRequest(c, req, info)
 	if err != nil {
 		return nil, fmt.Errorf("do request failed: %w", err)
@@ -323,6 +326,7 @@ func DoFormRequest(a Adaptor, c *gin.Context, info *common.RelayInfo, requestBod
 	if err != nil {
 		return nil, fmt.Errorf("get request url failed: %w", err)
 	}
+	requestArchiveBody, requestArchiveBodySize := captureRelayArchiveRequestBody(requestBody)
 	if common2.DebugEnabled {
 		println("fullRequestURL:", fullRequestURL)
 	}
@@ -344,6 +348,7 @@ func DoFormRequest(a Adaptor, c *gin.Context, info *common.RelayInfo, requestBod
 		return nil, err
 	}
 	applyHeaderOverrideToRequest(req, headerOverride)
+	attachRelayArchiveRecord(c, info, req, fullRequestURL, requestArchiveBody, requestArchiveBodySize)
 	resp, err := doRequest(c, req, info)
 	if err != nil {
 		return nil, fmt.Errorf("do request failed: %w", err)
@@ -523,6 +528,7 @@ func doRequest(c *gin.Context, req *http.Request, info *common.RelayInfo) (*http
 	if resp == nil {
 		return nil, errors.New("resp is nil")
 	}
+	wrapRelayArchiveResponse(c, info, req, resp)
 
 	_ = req.Body.Close()
 	_ = c.Request.Body.Close()
@@ -534,6 +540,7 @@ func DoTaskApiRequest(a TaskAdaptor, c *gin.Context, info *common.RelayInfo, req
 	if err != nil {
 		return nil, err
 	}
+	requestArchiveBody, requestArchiveBodySize := captureRelayArchiveRequestBody(requestBody)
 	req, err := http.NewRequest(c.Request.Method, fullRequestURL, requestBody)
 	if err != nil {
 		return nil, fmt.Errorf("new request failed: %w", err)
@@ -546,9 +553,88 @@ func DoTaskApiRequest(a TaskAdaptor, c *gin.Context, info *common.RelayInfo, req
 	if err != nil {
 		return nil, fmt.Errorf("setup request header failed: %w", err)
 	}
+	attachRelayArchiveRecord(c, info, req, fullRequestURL, requestArchiveBody, requestArchiveBodySize)
 	resp, err := doRequest(c, req, info)
 	if err != nil {
 		return nil, fmt.Errorf("do request failed: %w", err)
 	}
 	return resp, nil
+}
+
+func captureRelayArchiveRequestBody(requestBody io.Reader) (string, int) {
+	if !common2.RelayArchiveEnabled || requestBody == nil {
+		return "", 0
+	}
+	switch v := requestBody.(type) {
+	case interface{ Bytes() ([]byte, error) }:
+		body, err := v.Bytes()
+		if err == nil {
+			return model.RelayArchiveBody(body)
+		}
+	case interface{ String() string }:
+		return model.RelayArchiveBody([]byte(v.String()))
+	case io.ReadSeeker:
+		current, err := v.Seek(0, io.SeekCurrent)
+		if err != nil {
+			return "", 0
+		}
+		if _, err = v.Seek(0, io.SeekStart); err != nil {
+			return "", 0
+		}
+		body, err := io.ReadAll(v)
+		_, _ = v.Seek(current, io.SeekStart)
+		if err == nil {
+			return model.RelayArchiveBody(body)
+		}
+	}
+	return "", 0
+}
+
+func attachRelayArchiveRecord(c *gin.Context, info *common.RelayInfo, req *http.Request, fullRequestURL string, requestBody string, requestBodySize int) {
+	if !common2.RelayArchiveEnabled || c == nil || info == nil || req == nil {
+		return
+	}
+	record := &model.RelayArchiveRecord{
+		RequestID:         c.GetString(common2.RequestIdKey),
+		UserID:            info.UserId,
+		TokenID:           info.TokenId,
+		ChannelID:         info.ChannelId,
+		ChannelType:       info.ChannelType,
+		ChannelName:       c.GetString("channel_name"),
+		ModelName:         info.OriginModelName,
+		UpstreamModelName: info.UpstreamModelName,
+		RelayMode:         info.RelayMode,
+		RelayFormat:       string(info.RelayFormat),
+		Method:            req.Method,
+		RequestPath:       info.RequestURLPath,
+		UpstreamURL:       fullRequestURL,
+		RequestHeaders:    model.CloneHeaderMap(req.Header),
+		RequestBody:       requestBody,
+		IsStream:          info.IsStream,
+		RetryIndex:        info.RetryIndex,
+		StartedAt:         info.StartTime.Unix(),
+		RequestBodySize:   requestBodySize,
+	}
+	c.Set("relay_archive_record", record)
+}
+
+func wrapRelayArchiveResponse(c *gin.Context, info *common.RelayInfo, req *http.Request, resp *http.Response) {
+	if !common2.RelayArchiveEnabled || c == nil || info == nil || req == nil || resp == nil || resp.Body == nil {
+		return
+	}
+	recordValue, ok := c.Get("relay_archive_record")
+	if !ok {
+		return
+	}
+	record, ok := recordValue.(*model.RelayArchiveRecord)
+	if !ok || record == nil {
+		return
+	}
+	record.ResponseStatusCode = resp.StatusCode
+	record.ResponseHeaders = model.CloneHeaderMap(resp.Header)
+	resp.Body = model.NewRelayArchiveBody(resp.Body, func(body string, size int) {
+		record.ResponseBody = body
+		record.ResponseBodySize = size
+		model.AppendRelayArchive(record)
+	})
 }

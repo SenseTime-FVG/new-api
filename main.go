@@ -101,6 +101,7 @@ func main() {
 
 	// 数据看板
 	go model.UpdateQuotaData()
+	go model.StartRelayArchiveFlushTask()
 
 	if os.Getenv("CHANNEL_UPDATE_FREQUENCY") != "" {
 		frequency, err := strconv.Atoi(os.Getenv("CHANNEL_UPDATE_FREQUENCY"))
@@ -159,6 +160,12 @@ func main() {
 
 	// Initialize HTTP server
 	server := gin.New()
+	err = server.SetTrustedProxies(common.TrustedProxies)
+	log.Println(common.TrustedProxies)
+	if err != nil {
+		common.FatalLog("failed to set trusted proxies: " + err.Error())
+		return
+	}
 	server.Use(gin.CustomRecovery(func(c *gin.Context, err any) {
 		common.SysLog(fmt.Sprintf("panic detected: %v", err))
 		c.JSON(http.StatusInternalServerError, gin.H{

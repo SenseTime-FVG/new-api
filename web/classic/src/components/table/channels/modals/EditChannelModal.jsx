@@ -21,11 +21,16 @@ import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   API,
+  getCurrencyConfig,
   showError,
   showInfo,
   showSuccess,
   verifyJSON,
 } from '../../../../helpers';
+import {
+  displayAmountToQuota,
+  quotaToDisplayAmount,
+} from '../../../../helpers/quota';
 import { useIsMobile } from '../../../../hooks/common/useIsMobile';
 import { CHANNEL_OPTIONS, MODEL_FETCHABLE_CHANNEL_TYPES } from '../../../../constants';
 import {
@@ -187,6 +192,7 @@ const EditChannelModal = (props) => {
     priority: 0,
     weight: 0,
     tag: '',
+    used_quota_limit: 0,
     multi_key_mode: 'random',
     // 渠道额外设置的默认值
     force_format: false,
@@ -837,6 +843,7 @@ const EditChannelModal = (props) => {
       } else {
         data.groups = data.group.split(',');
       }
+      data.used_quota_limit = quotaToDisplayAmount(data.used_quota_limit);
       if (data.model_mapping !== '') {
         data.model_mapping = JSON.stringify(
           JSON.parse(data.model_mapping),
@@ -1745,6 +1752,9 @@ const EditChannelModal = (props) => {
     if (localInputs.type === 18 && localInputs.other === '') {
       localInputs.other = 'v2.1';
     }
+    localInputs.used_quota_limit = displayAmountToQuota(
+      localInputs.used_quota_limit,
+    );
 
     // 生成渠道额外设置JSON
     const channelExtraSettings = {
@@ -2484,6 +2494,18 @@ const EditChannelModal = (props) => {
                       />
                     </Col>
                   </Row>
+
+                  <Form.InputNumber
+                    field='used_quota_limit'
+                    label={t('渠道消费上限')}
+                    placeholder={t('0 表示不限')}
+                    min={0}
+                    extraText={`${t('0 表示不限')} · ${t('按当前额度展示类型输入')}（${getCurrencyConfig().symbol || getCurrencyConfig().type}）`}
+                    onNumberChange={(value) =>
+                      handleInputChange('used_quota_limit', value)
+                    }
+                    style={{ width: '100%' }}
+                  />
 
                   {inputs.type === 1 && (
                     <>

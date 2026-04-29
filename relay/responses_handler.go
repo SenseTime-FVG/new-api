@@ -72,6 +72,9 @@ func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *
 	adaptor.Init(info)
 	var requestBody io.Reader
 	if model_setting.GetGlobalSettings().PassThroughRequestEnabled || info.ChannelSetting.PassThroughBodyEnabled {
+		if err := validateResponsesSystemPromptPrefix(request); err != nil {
+			return err
+		}
 		storage, err := common.GetBodyStorage(c)
 		if err != nil {
 			return types.NewError(err, types.ErrorCodeReadRequestBodyFailed, types.ErrOptionWithSkipRetry())
@@ -83,6 +86,16 @@ func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *
 			return types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
 		}
 		relaycommon.AppendRequestConversionFromRequest(info, convertedRequest)
+		if convertedResponsesRequest, ok := convertedRequest.(dto.OpenAIResponsesRequest); ok {
+			if err := validateResponsesSystemPromptPrefix(&convertedResponsesRequest); err != nil {
+				return err
+			}
+			convertedRequest = convertedResponsesRequest
+		} else if convertedResponsesRequest, ok := convertedRequest.(*dto.OpenAIResponsesRequest); ok {
+			if err := validateResponsesSystemPromptPrefix(convertedResponsesRequest); err != nil {
+				return err
+			}
+		}
 		jsonData, err := common.Marshal(convertedRequest)
 		if err != nil {
 			return types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())

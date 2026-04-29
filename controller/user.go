@@ -135,12 +135,28 @@ func Logout(c *gin.Context) {
 }
 
 func Register(c *gin.Context) {
+	if common.IsOtherUserCreationDisabled() {
+		common.ApiErrorI18n(c, i18n.MsgUserRegisterDisabled)
+		return
+	}
 	if !common.RegisterEnabled {
 		common.ApiErrorI18n(c, i18n.MsgUserRegisterDisabled)
 		return
 	}
 	if !common.PasswordRegisterEnabled {
 		common.ApiErrorI18n(c, i18n.MsgUserPasswordRegisterDisabled)
+		return
+	}
+	if err := model.CheckRegisterUserLimit(); err != nil {
+		var registerLimitErr *model.RegisterLimitError
+		if errors.As(err, &registerLimitErr) {
+			common.ApiErrorI18n(c, i18n.MsgUserRegisterLimitReached, map[string]any{
+				"Current": registerLimitErr.Current,
+				"Limit":   registerLimitErr.Limit,
+			})
+			return
+		}
+		common.ApiError(c, err)
 		return
 	}
 	var user model.User
@@ -180,15 +196,27 @@ func Register(c *gin.Context) {
 		Password:    user.Password,
 		DisplayName: user.Username,
 		InviterId:   inviterId,
+		RegisterIP:  c.ClientIP(),
 		Role:        common.RoleCommonUser, // 明确设置角色为普通用户
 	}
 	if common.EmailVerificationEnabled {
 		cleanUser.Email = user.Email
 	}
+	reservation, err := common.ReserveRegisterIPSlot(c.ClientIP())
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	defer func() {
+		if err := reservation.Rollback(); err != nil {
+			common.SysError("failed to rollback register ip slot: " + err.Error())
+		}
+	}()
 	if err := cleanUser.Insert(inviterId); err != nil {
 		common.ApiError(c, err)
 		return
 	}
+	reservation.Commit()
 
 	// 获取插入后的用户ID
 	var insertedUser model.User
@@ -803,6 +831,10 @@ func DeleteSelf(c *gin.Context) {
 }
 
 func CreateUser(c *gin.Context) {
+	if common.IsOtherUserCreationDisabled() {
+		common.ApiErrorI18n(c, i18n.MsgUserRegisterDisabled)
+		return
+	}
 	var user model.User
 	err := json.NewDecoder(c.Request.Body).Decode(&user)
 	user.Username = strings.TrimSpace(user.Username)
